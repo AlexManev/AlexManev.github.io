@@ -148,8 +148,8 @@ const lin = c => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColo
 
 /* ───────── settings and conditions ───────── */
 const KEY = 'offing.v1';
-const opt = { wmode: 'live', from: 180, wind: 10, sky: 'morning', course: 'free', tiller: 0, trim: 'both', jib: 1, hints: 1, sound: 1, best: {}, seen: 0 };
-try { Object.assign(opt, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+const opt = { wmode: 'live', from: 180, wind: 10, sky: 'morning', course: 'free', tiller: 1, trim: 'both', jib: 1, hints: 1, sound: 1, best: {}, seen: 0 };
+try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!o.v) delete o.tiller; Object.assign(opt, o); } catch {} opt.v = 2; // v2 made the tiller the default: settings saved before then pick it up once
 opt.course = 'free'; opt.wmode = 'live'; if (opt.auto) opt.trim = 'crew'; delete opt.auto;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch {} };
 
