@@ -8,6 +8,14 @@
   },
   "apps": [
     {
+      "title": "Offing",
+      "description": "A first-person 3D sailing game on Port Phillip, Melbourne: sit in the cockpit of a Seaway 25, steer with the tiller, trim the main and jib with two ropes, then free sail the bay or race a course around the buoys.",
+      "path": "apps/offing/",
+      "tags": ["game", "sailing", "boat", "yacht", "simulator", "3d", "racing", "melbourne", "port phillip"],
+      "emoji": "⚓",
+      "hue": 15
+    },
+    {
       "title": "HelmBuddy",
       "description": "A wind and jib advisor for sailors: drop a pin or search a launch point to see live wind streamlines on a nautical map, and get the right headsail (J1, J2, J3) plus halyard, backstay and outhaul settings for your boat.",
       "path": "apps/helmbuddy/",
