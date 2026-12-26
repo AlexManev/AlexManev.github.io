@@ -124,7 +124,7 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
       <fieldset><legend>Sound</legend><div class="seg" data-k="sound"><button data-v="1">On</button><button data-v="0">Off</button></div></fieldset>
     </div>
     <p id="log"></p>
-    <p id="credit">Shoreline: Victorian locality boundaries, Geoscape Australia (PSMA), CC BY 4.0, and GSHHG. Landmarks and beacons are approximate. A game, not for navigation.</p>
+    <p id="credit">Shoreline: Victorian locality boundaries, Geoscape Australia (PSMA), CC BY 4.0, and GSHHG. Weather: Open-Meteo.com, CC BY 4.0. Landmarks and beacons are approximate. A game, not for navigation.</p>
     <a class="home" href="../../">← Back to home</a>
     <div class="act"><button id="fresh">Back to club</button><button id="sail">Back to the boat</button></div>
   </div>
@@ -552,8 +552,9 @@ function drawBay(x, w, h, cx, cz, k, big) { // k pixels per metre
   x.restore();
 }
 
-/* ───────── weather: a web search through Claude each time the game opens ───────── */
-// a page here cannot reach weather sites itself, so Claude looks it up; a reading only counts as live if its own time stamp is recent
+/* ───────── weather: Open-Meteo, looked up when the game opens ───────── */
+// free and keyless; a fixed point on Hobsons Bay is all that gets sent. A reading only counts as live if its own time stamp is recent
+const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=-37.88&longitude=144.92&cell_selection=sea&current=temperature_2m,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timeformat=unixtime';
 const melb = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long' }).formatToParts(d).map(q => [q.type, q.value])); return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour % 24, m: +p.minute, month: +p.month, day: p.weekday, time: new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', hour: 'numeric', minute: '2-digit' }).format(d) }; };
 const sky = { cloud: .45, rain: 0, vis: 30, temp: null }, report = { state: 'typical', note: '', src: null };
 function typical() { // what the bay usually does at this month and hour, used until or unless a live reading arrives
@@ -565,13 +566,13 @@ function applyWeather(w) {
   wx.dir = w.dir * D; wx.kn = max(2, Math.round(w.kn)); wx.gust = max(wx.kn, Math.round(w.gust || w.kn * 1.25)); wx.gusty = wx.gust > wx.kn * 1.3; wx.shift = Math.round(clamp(3 + (wx.gust / wx.kn - 1) * 14, 3, 12)); wx.cur = 0;
   Object.assign(sky, { cloud: w.rain ? max(w.cloud, .84) : w.cloud, rain: w.rain, vis: w.vis, temp: w.temp }); refreshSky(true); updateWaves(0, true); chartTex.redraw();
 }
-const COMPASS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
-function readReply(text, now = Date.now()) { // trust nothing: check shape, ranges and above all the date
-  const j = JSON.parse((text.match(/\{[\s\S]*\}/) || ['null'])[0]); if (!j || (j.kind !== 'observed' && j.kind !== 'forecast')) return null;
-  const num = (v, a, b, d) => { v = typeof v === 'string' ? parseFloat(v) : v; return Number.isFinite(v) && v >= a && v <= b ? v : d; };
-  const kn = num(j.wind_kn, 0, 65, null), dir = COMPASS[String(j.wind_from || '').toUpperCase().trim()] ?? num(j.wind_from, 0, 360, null), t = Date.parse(j.time); if (kn === null || dir === null || !Number.isFinite(t)) return null;
-  const age = (now - t) / 3.6e6; if (j.kind === 'observed' ? age > 4 || age < -.3 : age > 30 || age < -.3) return null; // stale pages turn up in searches all the time
-  return { kind: j.kind, t, kn, dir, gust: num(j.gust_kn, kn, 90, null), cloud: num(j.cloud_pct, 0, 100, 45) / 100, rain: ({ none: 0, light: .35, rain: .7, heavy: 1, storm: 1 })[j.rain] ?? 0, vis: num(j.visibility_km, .2, 80, j.rain && j.rain !== 'none' ? 10 : 30), temp: num(j.temp_c, -5, 48, null), place: String(j.place || 'Port Phillip').slice(0, 40), url: /^https:\/\//.test(j.source_url || '') ? String(j.source_url).slice(0, 300) : null };
+const rainOf = c => c >= 95 || [65, 67, 75, 82, 86].includes(c) ? 1 : [63, 73, 81].includes(c) ? .7 : c >= 51 ? .35 : 0; // WMO weather codes
+function readCurrent(j, now = Date.now()) { // check shape, ranges and the date
+  const c = j?.current; if (!c) return null; const num = (v, a, b, d) => Number.isFinite(v) && v >= a && v <= b ? v : d;
+  const kn = num(c.wind_speed_10m, 0, 90, null), dir = num(c.wind_direction_10m, 0, 360, null), t = c.time * 1000; if (kn === null || dir === null || !Number.isFinite(t)) return null;
+  const age = (now - t) / 3.6e6; if (age > 2 || age < -.5) return null;
+  const rain = rainOf(num(c.weather_code, 0, 99, 0));
+  return { t, kn, dir, gust: num(c.wind_gusts_10m, kn, 130, null), cloud: num(c.cloud_cover, 0, 100, 45) / 100, rain, vis: num(c.visibility / 1000, .2, 80, rain ? 10 : 30), temp: num(c.temperature_2m, -5, 48, null), url: 'https://open-meteo.com/' };
 }
 let looking = false;
 function showReport() {
@@ -582,28 +583,19 @@ function showReport() {
 }
 const skyWords = () => sky.rain > .8 ? 'heavy rain' : sky.rain > .5 ? 'rain' : sky.rain > 0 ? 'light rain' : sky.cloud < .15 ? 'clear' : sky.cloud < .4 ? 'mostly clear' : sky.cloud < .7 ? 'part cloudy' : sky.cloud < .9 ? 'cloudy' : 'overcast';
 function useLive(r) {
-  applyWeather(r); const m = melb(new Date(r.t)); report.state = 'live'; report.src = r.url; report.note = r.kind === 'observed' ? `Observed at ${r.place}, ${m.time}.` : `From the forecast issued ${m.time}${m.date === melb().date ? '' : ' yesterday'}.`; try { localStorage.setItem('offing.wx', JSON.stringify({ at: Date.now(), r })); } catch {}
+  applyWeather(r); const m = melb(new Date(r.t)); report.state = 'live'; report.src = r.url; report.note = `Modelled for Hobsons Bay, ${m.time}.`; try { localStorage.setItem('offing.wx', JSON.stringify({ at: Date.now(), r })); } catch {}
 }
 function useTypical(why) { applyWeather(typical()); report.state = 'typical'; report.src = null; const n = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'Australia/Melbourne' }).format(new Date()); report.note = `${why} Sailing in typical ${n} conditions for this hour: ${compass(wx.dir)} ${wx.kn} kn.`; }
 async function lookUp(force) {
-  if (looking) return; const n = melb();
+  if (looking) return;
   if (!force) try { const c = JSON.parse(localStorage.getItem('offing.wx') || 'null'); if (c && Date.now() - c.at < 40 * 6e4 && c.r?.t) { useLive(c.r); return showReport(); } } catch {}
-  looking = true; showReport(); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 100000); let why = 'No live weather here.';
+  looking = true; showReport(); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000); let why = 'Couldn’t reach the weather service.';
   try {
-    const sample = window.claude?.use ? await Promise.race([window.claude.use('sample'), new Promise(r => setTimeout(r, 65000, null))]) : null, lim = sample && await sample.limits?.();
-    if (sample && lim?.webSearch) {
-      why = 'Couldn’t find a current reading.';
-      const r = await sample(`It is ${n.day} ${n.date}, ${n.time} in Melbourne, Australia. Find the wind and weather on northern Port Phillip (Hobsons Bay, Williamstown) right now.
-Search for, in this order:
-1. The latest wind observation, taken within the last 3 hours, from Fawkner Beacon (Bureau of Meteorology station 95872) or, failing that, St Kilda Harbour, South Channel Island, Point Wilson, Point Cook or Laverton. Try bom.gov.au, baywind.com.au, willyweather.com.au, live-wind.com.au.
-2. Otherwise today's Port Phillip local waters forecast from the Bureau of Meteorology, issued today or late yesterday, using the wind it gives for this hour.
-Search results are often days or months old. Check the date printed on each page and use a page only if its date is ${n.date} (or, for a forecast, yesterday evening). Never fill in a wind you did not find on a page with a current date.
-Reply with one JSON object and nothing else:
-{"kind":"observed"|"forecast"|"none","time":"ISO 8601 with offset: when it was observed, or when the forecast was issued","place":"station or forecast area","wind_kn":number,"gust_kn":number|null,"wind_from":"compass point such as SSW","temp_c":number|null,"cloud_pct":0-100,"rain":"none"|"light"|"rain"|"heavy","visibility_km":number|null,"source_url":"https://..."}
-If nothing current turns up, reply {"kind":"none"}.`, { webSearch: true, cache: false, signal: stop.signal });
-      const w = readReply(r.text); if (w) { w.url ||= (r.sources || []).map(s => s.url).find(u => /^https:\/\//.test(u)) || null; looking = false; if (opt.wmode === 'live') useLive(w); else try { localStorage.setItem('offing.wx', JSON.stringify({ at: Date.now(), r: w })); } catch {} if (playing && opt.wmode === 'live') say(`Live wind: ${compass(wx.dir)} ${wx.kn} knots.`, 5); return showReport(); }
-    }
-  } catch (e) { why = e?.code === 'rate_limited' ? 'Weather lookups are busy.' : e?.code === 'not_granted' ? 'Weather lookup wasn’t allowed.' : 'The weather lookup didn’t finish.'; }
+    const r = await fetch(WX_URL, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('weather ' + r.status);
+    const w = readCurrent(await r.json()); looking = false;
+    if (w) { if (opt.wmode === 'live') useLive(w); else try { localStorage.setItem('offing.wx', JSON.stringify({ at: Date.now(), r: w })); } catch {} if (playing && opt.wmode === 'live') say(`Live wind: ${compass(wx.dir)} ${wx.kn} knots.`, 5); return showReport(); }
+    why = 'The weather service had no current reading.';
+  } catch {}
   finally { clearTimeout(timer); looking = false; }
   if (opt.wmode === 'live' && report.state !== 'live') useTypical(why); else if (report.state === 'live') report.note += ' No newer reading found.'; showReport();
 }
@@ -1211,7 +1203,7 @@ $('go').onclick = () => { startSound(); playing = true; track.length = 0; $('sta
 window.claude?.hot?.snapshot?.(() => ({ wx: { ...wx }, org: { ...org }, playing, st: { x: st.x, z: st.z, psi: st.psi, u: st.u, sheet: st.sheet, dist: st.dist, top: st.top, jsheet: st.jsheet } }));
 const revive = d => { if (!d?.st) return; Object.assign(wx, d.wx); Object.assign(st, d.st); if (d.org) Object.assign(org, d.org); refreshSky(true); cellKey = ''; redraw(); if (d.playing) { playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(revive) : revive(window.claude?.hot?.data);
-window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readReply, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
+window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
 </script>
 </body>
 </html>
