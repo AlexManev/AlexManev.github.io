@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offing sailing game</title>
+<meta name="description" content="Offing is a first-person 3D sailing game. Sit in the cockpit of a Seaway 25 off Hobsons Bay Yacht Club, steer with a tiller, trim the main and jib, and sail anywhere on Port Phillip or race a short course.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#c9d3dc">
+<style>
+@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url(vendor/instrument-sans-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:Kalam;font-weight:400;font-display:swap;src:url(vendor/kalam-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Kalam;font-weight:700;font-display:swap;src:url(vendor/kalam-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#18222c;--pen:#1d2f73;--sail:#f3f2ec;--flag:#dc5a2c;
+--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#c9d3dc;color:var(--ink);
+font:16px/1.45 "Instrument Sans",-apple-system,"Helvetica Neue",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .9s}
+#hud.on{opacity:1}
+#speed{position:absolute;left:calc(20px + var(--l));top:calc(14px + var(--t));color:#fff;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 1px 10px #18222c66}
+#speed small{font-size:16px;margin-left:5px}
+#chartbtn{position:absolute;right:calc(14px + var(--r));top:calc(12px + var(--t));width:46px;height:46px;pointer-events:auto;display:grid;place-items:center;filter:drop-shadow(0 1px 5px #18222c70)}
+#say{position:absolute;left:50%;top:calc(76px + var(--t));transform:translateX(-50%);width:min(78vw,340px);text-align:center;color:#fff;font-size:18px;line-height:1.3;font-weight:500;text-shadow:0 1px 3px #18222c99,0 0 18px #18222c99;opacity:0;transition:opacity .5s;text-wrap:balance}
+#say.on{opacity:1}
+#mark{position:absolute;left:0;top:0;color:#fff;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #18222cb0;display:none;will-change:transform}
+#mark svg{display:block;margin:0 auto 1px;overflow:visible}
+#rope{position:absolute;right:calc(24px + var(--r));top:34%;bottom:calc(26px + var(--b));width:16px}
+#rope i,#ropeL i{position:absolute;inset:0;border-radius:8px;background-color:#f1f1ec;background-size:16px 14px;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M0 4 16-2M0 11 16 5M0 18 16 12' stroke='%23b9bdc0' stroke-width='1'/%3E%3Cpath d='M1 7.6 7 5.3M9 11.6l6-2.3M9 4.6l6-2.3' stroke='%232d5ba6' stroke-width='2'/%3E%3C/svg%3E");
+box-shadow:inset 4px 0 4px -2px #18222c55,inset -4px 0 4px -2px #18222c66,0 2px 10px #18222c55;
+-webkit-mask-image:linear-gradient(#000 78%,#0000);mask-image:linear-gradient(#000 78%,#0000)}
+#rope b,#ropeL b{position:absolute;left:-6px;top:-14px;width:28px;height:28px;border-radius:50%;background:#59636b;border:4px solid #f3f2ec;box-shadow:0 2px 8px #18222c77}
+#ropeL i{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M0 4 16-2M0 11 16 5M0 18 16 12' stroke='%23b9bdc0' stroke-width='1'/%3E%3Cpath d='M1 7.6 7 5.3M9 11.6l6-2.3M9 4.6l6-2.3' stroke='%232f7d57' stroke-width='2'/%3E%3C/svg%3E")}
+#rope u,#ropeL u{position:absolute;left:-1px;right:-1px;top:0;height:16px;margin-top:-8px;background:var(--flag);border-radius:3px;box-shadow:inset 4px 0 4px -2px #0004,inset -4px 0 4px -2px #0005}
+#ropeL{position:absolute;left:calc(24px + var(--l));top:34%;bottom:calc(26px + var(--b));width:16px}
+#helm{position:absolute;left:50%;bottom:calc(22px + var(--b));width:210px;height:138px;margin-left:-105px;overflow:visible;filter:drop-shadow(0 1px 4px #18222c70)}
+#start,#chart{position:fixed;inset:0}
+#start{display:flex;flex-direction:column;justify-content:space-between;padding:calc(30px + var(--t)) calc(26px + var(--r)) calc(30px + var(--b)) calc(26px + var(--l));transition:opacity .8s;background:linear-gradient(#18222c 0 0) top/100% 0 no-repeat}
+#start.off{opacity:0;pointer-events:none}
+#start svg.leech{position:absolute;inset:0 0 auto 0;width:100%;height:46%;z-index:-1}
+#start h1{margin:0;color:var(--sail);font-weight:500;font-size:clamp(60px,19vw,104px);line-height:.95;letter-spacing:-.035em}
+#wx{margin-top:auto;margin-bottom:14px;padding:12px 16px;border-radius:14px;background:#18222cd9;color:#fff}#wx p{margin:0!important;max-width:none!important;color:#fff!important;min-height:0!important}
+#start p{margin:12px 0 0;color:#dfe4e6;font-size:17px;line-height:1.4;max-width:18em}
+#go{align-self:stretch;max-width:420px;height:58px;border-radius:29px;background:var(--flag);color:#fff;font-size:19px;font-weight:600;box-shadow:0 6px 24px #18222c55}
+#go:disabled{background:#59636bd0}
+#chart{display:grid;place-items:center;padding:calc(12px + var(--t)) 12px calc(12px + var(--b));background:#18222c80;opacity:0;pointer-events:none;transition:opacity .3s}
+#chart.on{opacity:1;pointer-events:auto}
+#paper{position:relative;width:min(100%,430px);max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:#efece2;color:var(--ink);padding:22px 20px 0;border-radius:3px;box-shadow:0 20px 60px #18222c80;transform:translateY(24px) rotate(.6deg);transition:transform .35s}
+#chart.on #paper{transform:none}
+#paper dl{margin:0 0 12px;display:grid;grid-template-columns:78px minmax(0,1fr);align-items:baseline}
+#paper dt{font-size:14px;color:#5d666c}
+#paper dd{margin:0;border-bottom:1px solid #c9c5b8;font:400 18px/1.4 Kalam,"Bradley Hand",cursive;color:var(--pen)}
+#mapbox{position:relative;margin:0 0 12px;border:1.5px solid #8e9290;border-radius:4px;overflow:hidden;height:min(46vh,400px);touch-action:none}
+#map{display:block;width:100%;height:100%;touch-action:none}
+#zoom{position:absolute;right:8px;bottom:8px;background:#efece2}#zoom button{padding:0 12px;height:44px}
+#wnote,#credit{margin:0 0 6px;font-size:14px;color:#4c5358}#credit{font-size:13px;color:#6b7378;margin-bottom:14px}
+.link{height:44px;text-decoration:underline;font-weight:500;margin-bottom:4px}.link:disabled{opacity:.5}
+#live{min-height:5.6em;margin-top:14px!important;font-size:16px!important}#src{color:#fff;pointer-events:auto}
+.home{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-size:15px;font-weight:500;text-decoration:none}.home:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+#start .home{color:#dfe4e6;margin-top:-18px}#paper .home{text-decoration:underline}
+fieldset{border:0;margin:0 0 10px;padding:0;min-width:0}
+legend{padding:0 0 4px;font-size:14px;color:#5d666c}
+.seg{display:flex;border:1.5px solid #18222c;border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-width:0;height:44px;font-size:14px;font-weight:500;border-left:1.5px solid #18222c;white-space:nowrap}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#log{margin:4px 0 14px;font-size:14px;color:#5d666c;font-variant-numeric:tabular-nums}
+.act{display:grid;grid-template-columns:1fr 1.3fr;gap:10px;position:sticky;bottom:0;padding:8px 0 18px;background:#efece2}
+.act button{height:52px;border-radius:26px;font-weight:600;border:1.5px solid var(--ink)}
+.act #sail{background:var(--flag);border-color:var(--flag);color:#fff}
+@media (max-height:760px){#paper{padding-block:14px 0}#mapbox{height:38vh}#paper dd{font-size:17px}.seg button{height:40px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="View from the cockpit of a small sailing boat"></canvas>
+
+<div id="hud">
+  <div id="speed"><span id="kn">0.0</span><small>kn</small></div>
+  <button id="chartbtn" aria-label="Open the chart: wind, light, courses and settings">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6.5 10.3 4l7.4 2.6L25 4v17.5L17.700 24l-7.400-2.600L3 24zM10.300 4v17.400M17.700 6.600V24"/></svg>
+  </button>
+  <div id="say" role="status"></div>
+  <div id="mark"></div>
+  <svg id="helm" viewBox="-105 -118 210 138" aria-hidden="true">
+    <path id="arc" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/>
+    <g id="ticks" stroke-width="4" stroke-linecap="round"></g>
+    <g id="stick"><path d="M0 0V-64" stroke="#2b353d" stroke-width="7" stroke-linecap="round"/><path d="M0-66V-102" stroke="#dc5a2c" stroke-width="7" stroke-linecap="round"/></g>
+    <circle r="8.500" fill="#59636b" stroke="#f3f2ec" stroke-width="3.500"/>
+  </svg>
+  <div id="ropeL"><i></i><u></u><b></b></div>
+  <div id="rope"><i></i><u></u><b></b></div>
+</div>
+
+<div id="start">
+  <svg class="leech" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100V62Q58 92 0 98Z" fill="#18222c"/><path d="M0 95.500Q58 89.500 100 59.500" fill="none" stroke="#f3f2ec" stroke-width="1.200" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" opacity=".7"/></svg>
+  <div><a class="home" href="../../">← Back to home</a><h1>Offing</h1><p>Your Seaway 25 is off Hobsons Bay Yacht Club. Steer along the bottom, mainsheet on the right, jib sheet on the left. Drag to look around.</p></div>
+  <div id="wx"><p id="live" role="status">Looking up the weather on the bay…</p><a id="src" target="_blank" rel="noopener" hidden></a></div>
+  <button id="go" disabled>Rigging the boat…</button>
+</div>
+
+<div id="chart" aria-hidden="true">
+  <div id="paper" role="dialog" aria-label="Chart and settings">
+    <div id="mapbox"><canvas id="map" aria-label="Chart of Port Phillip showing your position"></canvas><div class="seg" id="zoom"><button data-z="bay">Whole bay</button><button data-z="me">Where I am</button></div></div>
+    <dl><dt>Position</dt><dd id="cP"></dd><dt>Wind</dt><dd id="cW"></dd><dt>Sea</dt><dd id="cC"></dd><dt>Swell</dt><dd id="cL"></dd><dt>Sky</dt><dd id="cS"></dd></dl>
+    <fieldset><legend>Weather</legend><div class="seg" data-k="wmode"><button data-v="live">Live</button><button data-v="mine">Choose my own</button></div></fieldset>
+    <p id="wnote"></p><button id="again" class="link">Check again now</button>
+    <div id="mine">
+    <fieldset><legend>Wind strength</legend><div class="seg" data-k="wind"><button data-v="6">Light</button><button data-v="10">Steady</button><button data-v="15">Fresh</button><button data-v="20">Strong</button></div></fieldset>
+    <fieldset><legend>Wind from</legend><div class="seg" data-k="from"><button data-v="0">North</button><button data-v="90">East</button><button data-v="180">South</button><button data-v="270">West</button></div></fieldset>
+    <fieldset><legend>Light</legend><div class="seg" data-k="sky"><button data-v="morning">Morning</button><button data-v="midday">Midday</button><button data-v="evening">Evening</button><button data-v="grey">Grey</button></div></fieldset>
+    </div>
+    <fieldset><legend>Course</legend><div class="seg" data-k="course"><button data-v="free">Free sail</button><button data-v="out">Out and back</button><button data-v="tri">Triangle</button></div></fieldset>
+    <fieldset><legend>Sheets you trim</legend><div class="seg" data-k="trim"><button data-v="both">Main and jib</button><button data-v="main">Main only</button><button data-v="crew">Crew does it</button></div></fieldset>
+    <div class="row">
+      <fieldset><legend>Steering</legend><div class="seg" data-k="tiller"><button data-v="0">Direct</button><button data-v="1">Tiller</button></div></fieldset>
+      <fieldset><legend>Jib</legend><div class="seg" data-k="jib"><button data-v="1">Set</button><button data-v="0">Furled</button></div></fieldset>
+      <fieldset><legend>Hints</legend><div class="seg" data-k="hints"><button data-v="1">On</button><button data-v="0">Off</button></div></fieldset>
+      <fieldset><legend>Sound</legend><div class="seg" data-k="sound"><button data-v="1">On</button><button data-v="0">Off</button></div></fieldset>
+    </div>
+    <p id="log"></p>
+    <p id="credit">Shoreline: Victorian locality boundaries, Geoscape Australia (PSMA), CC BY 4.0, and GSHHG. Weather and swell: Open-Meteo.com, CC BY 4.0. Landmarks and beacons are approximate. A game, not for navigation.</p>
+    <a class="home" href="../../">← Back to home</a>
+    <div class="act"><button id="fresh">Back to club</button><button id="sail">Back to the boat</button></div>
+  </div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+let THREE;
+try { THREE = await import('./vendor/three-0.170.0.module.min.js'); }
+catch (e) { $('go').textContent = 'Could not load. Reopen to try again'; throw e; }
+
+/* ───────── small helpers ───────── */
+const { sin, cos, abs, sign, min, max, PI, hypot, atan2, exp, sqrt, pow, floor, random } = Math;
+const D = PI / 180, KN = 0.5144;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const lin = c => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
+
+/* ───────── settings and conditions ───────── */
+const KEY = 'offing.v1';
+const opt = { wmode: 'live', from: 180, wind: 10, sky: 'morning', course: 'free', tiller: 0, trim: 'both', jib: 1, hints: 1, sound: 1, best: {}, seen: 0 };
+try { Object.assign(opt, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+opt.course = 'free'; opt.wmode = 'live'; if (opt.auto) opt.trim = 'crew'; delete opt.auto;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch {} };
+
+const wx = { dir: 0, kn: 10, gust: 13, gusty: false, shift: 4, cur: 0, curDir: 0 };
+function rollWeather(newDir) {
+  wx.kn = max(4, opt.wind + Math.round(random() * 2 - 1));
+  wx.dir = opt.from * D; if (newDir) opt.from = wx.dir / D;
+  wx.gusty = random() < .5; wx.gust = Math.round(wx.kn * (wx.gusty ? 1.45 : 1.2));
+  wx.shift = 3 + floor(random() * 8);
+  wx.cur = 0;
+}
+rollWeather(true);
+const POINTS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass = a => POINTS[Math.round(((a / D) % 360 + 360) % 360 / 22.5) % 16];
+
+const windText = () => `${compass(wx.dir)} ${wx.kn} kn${wx.gust > wx.kn + 1 ? `, gusts ${wx.gust}` : ''}`, shiftText = () => `up to ${wx.shift}°`, curText = () => wx.cur ? `${wx.cur.toFixed(1)} kn ${compass(wx.curDir)}` : 'none';
+const courseText = () => ({ free: 'Free sail', out: 'Out and back, 0.3 km', tri: 'Triangle, 0.4 km' })[opt.course];
+const coursePlot = () => opt.course === 'free' ? { path: [[-.9, .1], [-.5, .45], [-.1, .35], [.2, .7], [.7, .85]], marks: [] } : opt.course === 'out' ? { path: [[0, 0], [0, .9]], marks: [[0, .9]], line: 1 } : { path: [[0, 0], [0, .9], [-.95, .4], [0, 0]], marks: [[0, .9], [-.95, .4]], line: 1 };
+const st = { x: 0, z: 0, psi: 0, u: 1.5, v: 0, r: 0, heel: 0, heelV: 0, boom: .4, boomV: 0, sheet: .5, jib: .4, jibV: 0, jsheet: .5, jalpha: .2, jflog: 0, furl: opt.jib ? 0 : 1, rud: 0, helm: 0, aw: 0, beta: .8, alpha: .2, flog: 0, tws: 5, twd: 0, dist: 0, top: 0, pitch: 0, roll: 0, y: 0, slam: 0, stall: 0 };
+
+
+/* ───────── renderer ───────── */
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(74, 1, .06, 12000);
+camera.rotation.order = 'YXZ';
+let dpr = min(devicePixelRatio || 1, 2);
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 74 : 58;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+/* ───────── sky: clouds are painted once into a texture, light is added live ───────── */
+const skyRT = new THREE.WebGLRenderTarget(4096, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, depthBuffer: false });
+const sunDir = V3(0, 1, 0);
+const S = { // uniforms shared by everything that needs the sky
+  uSky: { value: skyRT.texture }, uDrift: { value: 0 }, uSun: { value: sunDir }, uSunCol: { value: V3(1, 1, 1) }, uPower: { value: 1 }, uHaze: { value: .0005 },
+};
+const SKY = /* glsl */`
+uniform sampler2D uSky; uniform float uDrift, uPower, uHaze; uniform vec3 uSun, uSunCol;
+vec4 skyRaw(vec3 d, float lod){
+  float e = asin(clamp(d.y, 0., 1.));
+  vec4 t = textureLod(uSky, vec2(atan(d.z, d.x) / 6.2831853 + uDrift, sqrt(e / 1.5707963)), lod);
+  return vec4(t.rgb * t.rgb * 2.5, t.a);
+}
+vec3 glow(vec3 d, float a){
+  float m = max(dot(d, uSun), 0.);
+  return uSunCol * uPower * (pow(m, 5.) * .10 + pow(m, 40.) * .20 + pow(m, 400.) * .6) * (1. - .55 * a);
+}
+vec3 skyAt(vec3 d, float lod){ vec4 s = skyRaw(d, lod); return s.rgb + glow(d, s.a); }
+vec3 hazeAt(vec3 d){ return skyAt(normalize(vec3(d.x, .035, d.z)), 5.); }`;
+
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+const quadScene = new THREE.Scene().add(quad); quad.frustumCulled = false;
+const QV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+
+const bakeMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: QV,
+  uniforms: { zen: { value: V3() }, hor: { value: V3() }, cloud: { value: V3() }, shade: { value: V3() }, sunC: { value: V3() }, sun: { value: V3() }, cover: { value: .5 }, wisps: { value: .5 }, seed: { value: V3() } },
+  fragmentShader: /* glsl */`
+  precision highp float; varying vec2 vUv; uniform vec3 zen, hor, cloud, shade, sunC, sun, seed; uniform float cover, wisps;
+  float h21(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.);
+    return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+  float fbm(vec2 p, int n){ float a = .5, s = 0.; for (int i = 0; i < 7; i++){ if (i >= n) break; s += a * vn(p); p = mat2(1.6,1.2,-1.2,1.6) * p + 7.3; a *= .5; } return s; }
+  float dens(vec2 p){ vec2 w = vec2(fbm(p * .7 + 3.1, 3), fbm(p * .7 + 9.7, 3)); return fbm(p + w * 1.1, 7); }
+  void main(){
+    float e = vUv.y * vUv.y * 1.5707963, a = vUv.x * 6.2831853;
+    vec3 d = vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e));
+    vec3 c = mix(hor, zen, 1. - exp(-d.y * 4.2));
+    vec2 p = d.xz / (d.y + .17) * 1.75 + seed.xy;
+    float hazy = smoothstep(.015, .26, d.y);
+    // high wisps
+    vec2 q = mat2(.8,.6,-.6,.8) * d.xz / (d.y + .25) * vec2(.8, 3.) + seed.yz;
+    float w = smoothstep(.45, .85, fbm(q + fbm(q * .6, 3) * 1.4, 6)) * wisps * hazy;
+    c = mix(c, cloud, w * .7);
+    // cumulus
+    float n = dens(p), n2 = dens(p + sun.xz * .22), t = 1. - cover;
+    float k = smoothstep(t, t + .20, n);
+    float lit = clamp(.66 + (n - n2) * 5.0 - smoothstep(t + .1, t + .42, n) * .45, 0., 1.);
+    vec3 cc = mix(shade, cloud, lit);
+    cc = mix(mix(hor, cc, .55), cc, smoothstep(.02, .35, d.y));
+    float al = k * mix(.35, 1., hazy);
+    c = mix(c, cc, al);
+    c += (h21(vUv * 4096.) - .5) * .006;
+    gl_FragColor = vec4(sqrt(clamp(c / 2.5, 0., 1.)), clamp(al + w * .3, 0., 1.));
+  }` });
+
+const domeMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { ...S, disc: { value: 1 }, under: { value: V3() } },
+  vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.); }',
+  fragmentShader: `varying vec3 d; uniform float disc; uniform vec3 under; ${SKY}
+  void main(){ vec3 n = normalize(d); vec4 s = skyRaw(n, 0.); float m = dot(n, uSun);
+    vec3 c = s.rgb + glow(n, s.a);
+    c += disc * uSunCol * uPower * smoothstep(.99985, .99995, m) * 14. * (1. - s.a * .85);
+    if (disc < .5) c = mix(c, under, smoothstep(.0, -.06, n.y));
+    gl_FragColor = vec4(c, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` });
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), domeMat);
+dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
+
+const sunLight = new THREE.DirectionalLight(0xffffff, 3);
+sunLight.castShadow = true; sunLight.shadow.mapSize.set(2048, 2048);
+Object.assign(sunLight.shadow.camera, { left: -5.2, right: 5.2, top: 7.5, bottom: -4.6, near: .5, far: 50 });
+sunLight.shadow.bias = -.0006; sunLight.shadow.normalBias = .012; sunLight.shadow.radius = 3;
+scene.add(sunLight, sunLight.target);
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null;
+
+function setSky(k, az) {
+  sunDir.set(sin(az) * cos(k.el * D), sin(k.el * D), -cos(az) * cos(k.el * D)).normalize();
+  S.uSunCol.value.set(...k.sun); S.uPower.value = k.power / 3; S.uHaze.value = k.haze;
+  const u = bakeMat.uniforms;
+  u.zen.value.set(...k.zen); u.hor.value.set(...k.hor); u.cloud.value.set(...k.cloud); u.shade.value.set(...k.shade);
+  u.sun.value.copy(sunDir); u.cover.value = k.cover; u.wisps.value = k.wisps; if (!k.keep) u.seed.value.set(random() * 40, random() * 40, random() * 40);
+  quad.material = bakeMat;
+  renderer.setRenderTarget(skyRT); renderer.render(quadScene, quadCam); renderer.setRenderTarget(null);
+  S.uDrift.value = 0;
+  domeMat.uniforms.disc.value = 0; domeMat.uniforms.under.value.set(k.hor[0] * .35, k.hor[1] * .38, k.hor[2] * .42);
+  const tmp = new THREE.Scene().add(dome);
+  envRT?.dispose(); envRT = pmrem.fromScene(tmp, 0, .1, 200);
+  scene.add(dome); domeMat.uniforms.disc.value = 1;
+  scene.environment = envRT.texture; scene.environmentIntensity = 1;
+  sunLight.color.copy(lin(k.sun)); sunLight.intensity = k.power;
+  scene.fog = new THREE.FogExp2(lin(k.hor), k.haze * 1.5);
+  renderer.toneMappingExposure = k.exp;
+  waterMat.uniforms.deep.value.set(...k.deep);
+}
+
+/* ───────── waves: one formula, used by the shader and by the boat ───────── */
+const WAVES = [ // heading off the wind, length as a share of the main wave, height share
+  [ .10, 1, .34], [-.38, .66, .24], [ .52, .45, .17], [-.75, .30, .10], [.95, .20, .06]];
+const SWELL = [[.05, 1, .30], [-.11, .80, .187]]; // two long trains close in length, so the swell comes in sets; same columns, off the swell's own heading
+const NW = WAVES.length + SWELL.length;
+const waveU = Array.from({ length: NW }, () => new THREE.Vector4()), wavePh = new Float32Array(NW), sea = { hs: .1, L: 3, toHs: .1, toL: 3, fetch: 1000, t: 0, live: null, sh: 0, sdir: 0, sT: 8 }; // live: the swell reading, if any
+let seaTime = 0;
+function readSea() { // significant height and length from wind speed and the open water upwind of the boat (JONSWAP growth curves)
+  sea.fetch = max(120, fetchFrom(org.x + st.x, org.z + st.z, wx.dir)); const U = max(1.5, wx.kn * KN), F = min(9.81 * sea.fetch / (U * U), 2.2e4);
+  sea.toHs = .0016 * sqrt(F) * U * U / 9.81 * .92; const T = .286 * pow(F, 1 / 3) * U / 9.81; sea.toL = clamp(1.56 * T * T, 1.3, 34);
+}
+const seaText = () => `${sea.toHs < .08 ? 'under 0.1' : sea.toHs.toFixed(1)} m, ${sea.toHs < .08 ? 'near flat' : sea.toHs < .3 ? 'small chop' : sea.toHs < .6 ? 'short chop' : sea.toHs < 1 ? 'choppy' : 'rough'} (${sea.fetch < 1000 ? Math.round(sea.fetch / 100) * 100 + ' m' : Math.round(sea.fetch / 1000) + ' km'} of open water upwind)`;
+const swellText = () => { const s = opt.wmode === 'live' && sea.live; return !s ? (opt.wmode === 'live' ? 'no reading here' : 'none') : s.hs < .05 ? 'next to none' : `${s.hs.toFixed(1)} m from ${compass(s.dir * D)}, every ${Math.round(s.T)} s`; };
+function updateWaves(dt, snap) {
+  seaTime += dt; if (snap || (sea.t -= dt) < 0) { sea.t = 4; readSea(); }
+  const e = snap ? 1 : min(1, dt * .12); sea.hs += (sea.toHs - sea.hs) * e; sea.L += (sea.toL - sea.L) * e;
+  const sw = opt.wmode === 'live' ? sea.live : null; if (sw) { const q = snap || sea.sh < .02 ? 1 : e; sea.sdir += wrap(sw.dir * D - sea.sdir) * q; sea.sT += (sw.T - sea.sT) * q; } sea.sh += ((sw ? sw.hs : 0) - sea.sh) * e;
+  const train = (i, k, th, amp) => { const w = waveU[i], kx = sin(th) * k, kz = -cos(th) * k; // waves run downwind
+    wavePh[i] = (wavePh[i] + (kx - w.x) * st.x + (kz - w.y) * st.z + sqrt(9.81 * k) * dt) % (2 * PI); // stay in step under the boat as the sea changes
+    w.set(kx, kz, amp, k); };
+  WAVES.forEach(([o, L, a], i) => train(i, 2 * PI / max(.8, sea.L * L), wx.dir + PI + o, a * sea.hs / 1.31));
+  SWELL.forEach(([o, L, a], i) => train(WAVES.length + i, (2 * PI / sea.sT) ** 2 / 9.81 / L, sea.sdir + PI + o, a * sea.sh));
+}
+function seaHeight(x, z) { let h = 0; for (let i = 0; i < NW; i++) { const w = waveU[i]; h += w.z * sin(w.x * x + w.y * z - wavePh[i]); } return h; }
+
+/* gusts: dark patches drifting down the wind that you can see coming */
+const gustOff = new THREE.Vector2();
+function gustAt(x, z) {
+  const c = cos(wx.dir), s = sin(wx.dir);
+  const a = c * x + s * z - gustOff.x, b = -s * x + c * z - gustOff.y;
+  const n = sin(a / 31 + sin(b / 47) * 1.4) * sin(b / 58 + sin(a / 43) * 1.7) + .35 * sin(a / 13 + b / 29);
+  return smooth(.12, .85, n);
+}
+
+/* ───────── water ───────── */
+function rippleTexture() {
+  const N = 256, H = new Float32Array(N * N), waves = [];
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 64; i++) {
+    const k = 2 + pow(rnd(), 1.6) * 34, a = (rnd() + rnd() + rnd() - 1.5) * 1.5;
+    waves.push([Math.round(sin(a) * k), Math.round(cos(a) * k), rnd() * 2 * PI, pow(k, -1.25)]);
+  }
+  for (const [kx, ky, p, a] of waves) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const s = sin((kx * x + ky * y) * 2 * PI / N + p); H[y * N + x] += a * (s + .35 * s * s);
+  }
+  const d = new Uint8Array(N * N * 4); let hm = 0; for (const h of H) hm = max(hm, abs(h));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, gx = H[y * N + (x + 1) % N] - H[y * N + (x + N - 1) % N], gy = H[((y + 1) % N) * N + x] - H[((y + N - 1) % N) * N + x];
+    d.set([clamp(gx * 150 + 128, 0, 255), clamp(gy * 150 + 128, 0, 255), H[i] / hm * 127 + 128, 255], i * 4);
+  }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+
+// wake: a patch of sea that remembers foam, wrapped so it can follow you for ever
+const WAKE = 64;
+const wakeRT = new THREE.WebGLRenderTarget(512, 512, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false });
+const fadeMat = new THREE.ShaderMaterial({ vertexShader: QV, depthTest: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  uniforms: { k: { value: 1 / 255 } }, fragmentShader: 'uniform float k; void main(){ gl_FragColor = vec4(k); }' });
+const stampMat = new THREE.ShaderMaterial({ vertexShader: QV, depthTest: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  uniforms: { p: { value: new THREE.Vector2() }, f: { value: new THREE.Vector2() }, sp: { value: 0 }, heel: { value: 0 } },
+  fragmentShader: /* glsl */`varying vec2 vUv; uniform vec2 p, f; uniform float sp, heel;
+  void main(){ vec2 d = vUv * ${WAKE}. - p; d -= ${WAKE}. * floor(d / ${WAKE}. + .5);
+    float z = -dot(d, f), x = dot(d, vec2(-f.y, f.x));               // z runs aft from the mast, x to starboard
+    float go = smoothstep(.5, 3.6, sp);
+    float arm = .06 + (z + 3.0) * .40;                                 // bow wave peeling off each side
+    float bow = smoothstep(.26, .0, abs(abs(x) - arm)) * smoothstep(-3.1, -2.4, z) * smoothstep(1.6, -1.0, z) * go * .8;
+    float stern = smoothstep(.85, .45, abs(x)) * (.55 + .45 * smoothstep(.15, .6, abs(x))) * smoothstep(3.2, 3.7, z) * smoothstep(4.9, 4.0, z) * mix(.18, 1., go) * smoothstep(.25, 1., sp);
+    gl_FragColor = vec4(max(bow, stern)); }` });
+
+const HULL = /* glsl */`float wl(float z){ float t = clamp((z + 3.05) / 6.67, 0., 1.); return 1.03 * (t < .55 ? 1. - pow(1. - t / .55, 1.8) : 1. - .55 * pow((t - .55) / .45, 2.)); }`; // the boat's footprint on the water
+
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: { ...S, w: { value: waveU }, ph: { value: wavePh }, rip: { value: rippleTexture() }, time: { value: 0 }, wd: { value: new THREE.Vector2() }, gOff: { value: gustOff }, kn: { value: 10 },
+    deep: { value: V3() }, wake: { value: wakeRT.texture }, boatInv: { value: new THREE.Matrix4() }, boat: { value: new THREE.Vector2() } },
+  vertexShader: /* glsl */`uniform vec4 w[${NW}]; uniform float ph[${NW}]; varying vec3 vW; varying float vH;
+  void main(){ vec3 p = (modelMatrix * vec4(position, 1.)).xyz; float d = distance(p.xz, cameraPosition.xz), h = 0.; vH = 0.;
+    for (int i = 0; i < ${NW}; i++) { h += w[i].z * sin(dot(w[i].xy, p.xz) - ph[i]) * smoothstep(1.1, .5, d * w[i].w * .02); if (i == ${WAVES.length - 1}) vH = h; } // foam and colour follow the chop, not the swell
+    p.y = h - d * d / 14.87e6; vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+  fragmentShader: /* glsl */`
+  uniform vec4 w[${NW}]; uniform float ph[${NW}], time, kn; uniform sampler2D rip, wake; uniform vec2 wd, gOff, boat; uniform vec3 deep; uniform mat4 boatInv;
+  varying vec3 vW; varying float vH; ${SKY} ${HULL}
+  float gust(vec2 p){ float a = wd.x * p.x + wd.y * p.y - gOff.x, b = -wd.y * p.x + wd.x * p.y - gOff.y;
+    float n = sin(a/31. + sin(b/47.)*1.4) * sin(b/58. + sin(a/43.)*1.7) + .35 * sin(a/13. + b/29.); return smoothstep(.12, .85, n); }
+  void main(){
+    vec3 lb = (boatInv * vec4(vW, 1.)).xyz; float rim = abs(lb.x) - wl(lb.z);
+    if (rim < -.34 && lb.z > -2.4 && lb.z < 3.2 && lb.y < 1.5) discard;
+    vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
+    vec2 s = vec2(0.);
+    for (int i = 0; i < ${NW}; i++){ float f = smoothstep(1.2, .3, dist * w[i].w * .012); s += w[i].xy * w[i].z * cos(dot(w[i].xy, vW.xz) - ph[i]) * f; }
+    float g = gust(vW.xz);
+    vec2 q = vec2(wd.x * vW.x + wd.y * vW.z, -wd.y * vW.x + wd.x * vW.z);       // y runs downwind
+    vec4 r1 = texture2D(rip, q / 9.3 + vec2(.013, -.105) * time), r2 = texture2D(rip, q.yx * vec2(-1., 1.) / 23.7 + vec2(.045, .01) * time), r3 = texture2D(rip, q / 2.9 + vec2(-.05, -.23) * time);
+    float calm = mix(.55, 1.25, smoothstep(5., 20., kn)) * mix(.75, 1.5, g);
+    vec2 a1 = r1.xy - .502, a2 = r2.xy - .502, a3 = r3.xy - .502;
+    vec2 rs = (a1 * .42 + vec2(-a2.y, a2.x) * .26 + a3 * .30 * smoothstep(38., 3., dist)) * calm;
+    s += vec2(wd.x * rs.x - wd.y * rs.y, wd.y * rs.x + wd.x * rs.y);
+    // foam, and the way it roughens the surface
+    float near = smoothstep(31., 25., max(abs(vW.x - boat.x), abs(vW.z - boat.y)));
+    float wk = near > 0. ? texture2D(wake, vW.xz / ${WAKE}.).r * near : 0.;
+    s *= 1. - wk * .3;
+    vec3 N = normalize(vec3(-s.x, 1., -s.y));
+    float nv = max(dot(N, V), .015), far = smoothstep(15., 500., dist);
+    float F = .02 + .98 * pow(1. - nv, 5.); F = min(F, mix(1., .74, far)) * (1. - .16 * g);
+    vec3 R = reflect(-V, N); R.y = abs(R.y) + .05 * far; R = normalize(R);
+    vec3 refl = skyAt(R, mix(1.5, 4.5, far));
+    float m = max(dot(R, uSun), 0.);
+    refl += uSunCol * uPower * (pow(m, mix(1400., 260., far)) * mix(26., 5., far) + pow(m, 90.) * .5);
+    float thin = clamp(vH * 1.4 + .35, 0., 1.);
+    vec3 up = vec3(.010, .052, .066) * (.35 + .9 * thin) * (.35 + uPower * .75);
+    float through = pow(max(dot(V, -normalize(vec3(uSun.x, 0., uSun.z))), 0.), 3.) * thin;
+    vec3 body = deep + up * .55 * min(1., uPower * 1.5 + .06) + vec3(.02, .10, .09) * through * uPower * .5;
+    float ao = mix(smoothstep(-.05, 1.1, rim), 1., smoothstep(.0, .8, max(-3.05 - lb.z, lb.z - 3.6)));
+    body *= mix(.45, 1., ao); refl *= mix(.55, 1., ao);
+    vec3 c = mix(body, refl, F);
+    float lace = r1.z * .55 + r3.z * .45;
+    float vein = min(abs(texture2D(rip, q / 3.1 + .37).z - .5), abs(texture2D(rip, q.yx / 1.9 + .11).z - .48) * 1.2);   // foam breaks into lace as it ages
+    float froth = wk > .01 ? smoothstep(.19 * wk * wk + .010, .05 * wk * wk, vein) * smoothstep(.0, .25, wk) * (.35 + .45 * wk) + wk * .06 : 0.;
+    float cap = smoothstep(.16, .34, vH + (r2.z - .5) * .55 + g * .06 - .05) * smoothstep(12., 21., kn) * smoothstep(.50, .66, lace) * smoothstep(260., 40., dist);
+    float edge = smoothstep(.10, .0, rim + (lace - .5) * .16) * step(-3.0, lb.z) * step(lb.z, 3.7) * .4;
+    float foam = max(max(froth, cap * .8), edge * smoothstep(.45, .6, lace));
+    vec3 white = hazeAt(vec3(0., 0., 1.)) * .55 + uSunCol * uPower * .42;
+    c = mix(c, white, clamp(foam, 0., .92));
+    c = mix(c, hazeAt(-V), 1. - exp(-dist * uHaze));
+    gl_FragColor = vec4(c, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` });
+{
+  const R = 150, A = 200, pos = [], idx = [];
+  for (let i = 0; i <= R; i++) { const r = i ? .25 * pow(9000 / .25, i / R) : 0; for (let j = 0; j < A; j++) { const a = j / A * 2 * PI; pos.push(cos(a) * r, 0, sin(a) * r); } }
+  for (let i = 0; i < R; i++) for (let j = 0; j < A; j++) { const a = i * A + j, b = i * A + (j + 1) % A; idx.push(a, b, a + A, b, b + A, a + A); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  var water = new THREE.Mesh(g, waterMat); water.frustumCulled = false; water.renderOrder = -9; scene.add(water);
+}
+
+/* ───────── Port Phillip: metres east (x) and south (z) of Hobsons Bay Yacht Club ─────────
+   COAST points are [x, z, how far land runs inland]. Shoreline from Victorian locality boundaries (Geoscape / PSMA, CC BY 4.0). */
+const boot = { ready: false };
+const COAST = [[-21971,49048,0],[-21824,49246,62],[-21678,49444,43],[-21520,49454,62],[-21380,49546,86],[-21241,49638,62],[-21029,49694,168],[-20804,49663,240],[-20616,49772,240],[-20395,49683,528],[-20174,49593,900],[-19954,49504,900],[-19738,49466,900],[-19522,49429,900],[-19307,49538,900],[-19092,49647,900],[-18955,49761,900],[-18818,49875,528],[-18570,49988,0],[-18323,50101,0],[-18076,50214,900],[-17828,50327,900],[-17581,50440,900],[-17334,50553,900],[-17274,50645,900],[-17326,50724,900],[-17111,50828,900],[-16843,50902,900],[-16574,50976,900],[-16351,50954,900],[-16170,50833,900],[-16048,50871,900],[-15911,51045,900],[-15696,51149,900],[-15455,51219,900],[-15214,51289,900],[-14973,51360,900],[-14765,51371,900],[-14674,51488,900],[-14497,51547,0],[-14321,51606,900],[-14352,51814,900],[-14258,51895,900],[-14271,52094,900],[-14283,52293,900],[-14234,52483,900],[-14036,52655,900],[-14024,52735,900],[-13893,52828,900],[-13763,52922,900],[-13873,53074,900],[-13730,53282,900],[-13525,53440,0],[-13319,53597,900],[-13084,53685,0],[-12849,53773,0],[-12614,53861,900],[-12565,53996,900],[-12400,54142,900],[-12187,54222,900],[-12160,54288,900],[-12259,54415,900],[-12271,54642,900],[-12205,54795,900],[-11987,54983,0],[-11769,55172,900],[-11605,55212,0],[-11441,55253,900],[-11323,55353,0],[-11205,55452,900],[-10947,55532,900],[-10689,55613,900],[-10432,55693,900],[-10174,55773,900],[-9899,55845,900],[-9624,55918,900],[-9350,55990,900],[-9075,56062,900],[-8800,56134,900],[-8547,56175,900],[-8294,56216,0],[-8042,56257,900],[-7932,56385,900],[-7771,56448,900],[-7610,56511,900],[-7342,56555,0],[-7074,56600,900],[-6807,56645,0],[-6539,56690,900],[-6275,56682,900],[-6010,56675,900],[-5746,56668,900],[-5482,56661,900],[-5220,56618,900],[-4959,56576,900],[-4697,56534,900],[-4436,56492,900],[-4160,56415,900],[-3884,56339,900],[-3608,56262,900],[-3355,56159,900],[-3102,56055,0],[-2850,55951,900],[-2597,55848,900],[-2344,55744,900],[-2091,55640,900],[-1880,55588,900],[-1669,55536,900],[-1407,55439,900],[-1146,55342,900],[-885,55245,900],[-623,55149,900],[-362,55052,0],[-101,54955,0],[161,54858,0],[422,54761,900],[641,54704,0],[860,54647,0],[1079,54589,900],[1298,54532,900],[1504,54450,900],[1709,54368,900],[1915,54287,900],[2141,54156,900],[2367,54025,900],[2594,53893,900],[2820,53762,0],[3046,53631,900],[3286,53521,900],[3525,53410,900],[3765,53299,900],[4004,53188,900],[4243,53077,900],[4483,52966,900],[4736,52806,900],[4989,52647,0],[5242,52488,0],[5495,52328,900],[5640,52272,900],[5784,52216,900],[6014,52047,900],[6243,51879,900],[6472,51710,0],[6702,51542,900],[6931,51373,900],[7083,51219,900],[7234,51064,900],[7386,50909,900],[7521,50708,0],[7657,50507,0],[7792,50306,900],[7870,50121,900],[7949,49936,900],[7990,49752,900],[8031,49568,900],[7983,49397,900],[7818,49307,900],[7729,49130,0],[7641,48953,900],[7376,48819,900],[7112,48684,900],[7038,48551,900],[7054,48443,900],[7179,48352,900],[7292,48097,900],[7406,47842,900],[7520,47666,0],[7635,47490,900],[7776,47384,900],[7891,47162,0],[8005,46940,900],[8111,46884,900],[8135,46774,900],[8272,46626,900],[8409,46478,900],[8547,46329,900],[8544,46200,900],[8645,46096,900],[8643,45881,900],[8641,45666,900],[8793,45560,900],[8851,45618,900],[9051,45644,900],[9261,45481,0],[9472,45318,900],[9651,45120,900],[9831,44923,900],[10011,44726,900],[10166,44520,0],[10321,44315,0],[10476,44109,900],[10631,43904,900],[10786,43698,900],[10865,43447,0],[10945,43195,900],[11024,42944,900],[10958,42849,900],[10950,42684,0],[10942,42519,900],[10974,42269,900],[11006,42019,900],[10974,41871,900],[10941,41723,900],[10809,41600,900],[10861,41358,900],[10767,41104,900],[10829,40940,900],[10773,40822,900],[11024,40734,900],[11163,40566,0],[11301,40397,900],[11286,40196,900],[11270,39995,900],[11335,39751,900],[11401,39508,900],[11404,39217,62],[11628,39035,0],[11581,39214,62],[11535,39392,62],[11626,39433,900],[11783,39425,900],[11994,39328,900],[12076,39167,900],[12314,39208,900],[12388,39316,900],[12540,39240,900],[12691,39085,900],[12842,38930,900],[12905,38765,0],[12968,38600,900],[13193,38433,0],[13418,38266,900],[13642,38100,900],[13867,37933,900],[14004,37710,900],[14140,37487,900],[14277,37265,900],[14413,37042,900],[14549,36819,0],[14686,36596,900],[14767,36359,0],[14848,36122,0],[14929,35884,900],[14992,35837,900],[15011,35683,900],[15031,35529,900],[15171,35386,900],[15311,35243,900],[15438,34993,900],[15402,34848,900],[15632,34745,900],[15701,34585,900],[15832,34622,900],[15975,34449,900],[16056,34232,900],[16138,34014,0],[16219,33797,900],[16380,33707,0],[16540,33617,900],[16726,33805,900],[16938,33726,900],[17150,33648,900],[17302,33407,900],[17453,33167,900],[17604,32926,900],[17789,32788,0],[17973,32650,900],[18177,32554,0],[18382,32457,900],[18495,32250,900],[18608,32042,900],[18722,31835,900],[18835,31627,900],[18920,31352,0],[19004,31078,900],[19089,30803,900],[19136,30541,0],[19182,30278,0],[19228,30015,0],[19275,29753,0],[19321,29490,900],[19341,29208,0],[19362,28926,0],[19382,28644,0],[19402,28361,0],[19422,28079,900],[19442,27797,900],[19462,27515,900],[19455,27225,900],[19448,26935,900],[19441,26644,0],[19434,26354,0],[19427,26064,900],[19420,25773,900],[19387,25533,900],[19355,25293,900],[19323,25053,900],[19291,24813,900],[19231,24547,0],[19172,24280,0],[19112,24014,900],[19052,23747,900],[19108,23700,900],[19024,23588,900],[18963,23319,900],[18902,23050,0],[18841,22781,0],[18781,22512,900],[18720,22243,900],[18626,21981,0],[18532,21718,0],[18437,21455,900],[18343,21192,0],[18249,20930,0],[18155,20667,0],[18061,20404,0],[17967,20141,0],[17873,19879,0],[17778,19616,900],[17670,19386,900],[17562,19157,900],[17453,18927,0],[17345,18697,0],[17236,18468,900],[17128,18238,900],[16995,18008,900],[16863,17778,900],[16730,17547,900],[16567,17330,900],[16405,17112,900],[16242,16895,900],[16081,16766,900],[15939,16815,900],[15894,16664,900],[15849,16514,900],[15749,16331,900],[15650,16149,900],[15457,15934,900],[15264,15720,0],[15070,15506,900],[14877,15291,900],[14683,15118,900],[14489,14944,900],[14295,14771,900],[14070,14629,0],[13844,14486,0],[13618,14344,0],[13393,14201,900],[13236,14154,900],[13079,14107,900],[12890,14219,900],[12701,14331,900],[12512,14459,900],[12323,14587,900],[12256,14758,900],[12091,14930,900],[11925,15102,900],[11795,15137,900],[11736,15066,900],[11521,15014,0],[11306,14962,900],[11171,14838,900],[11162,14710,900],[11020,14484,900],[10877,14257,0],[10735,14031,900],[10633,13991,900],[10525,13834,900],[10416,13676,900],[10173,13564,900],[10067,13418,900],[10049,13275,900],[9955,13091,900],[9860,12907,900],[9766,12723,900],[9635,12549,0],[9504,12375,900],[9373,12201,900],[9513,12104,900],[9543,11879,900],[9481,11651,900],[9520,11509,900],[9428,11271,900],[9275,11040,0],[9123,10809,0],[8970,10578,0],[8817,10347,900],[8664,10116,900],[8494,9918,900],[8323,9720,900],[8210,9701,900],[8128,9503,900],[7959,9394,900],[7914,9152,168],[7870,8911,900],[8070,8972,168],[8270,9034,168],[8470,9096,528],[8476,8966,900],[8413,8819,900],[8350,8673,900],[8217,8485,900],[8083,8297,900],[7950,8110,900],[7834,7944,900],[7718,7779,900],[7554,7601,900],[7391,7423,900],[7276,7391,900],[7308,7122,900],[7377,7075,900],[7333,6959,900],[7447,6792,900],[7417,6564,900],[7332,6413,900],[7368,6192,900],[7294,5955,900],[7209,5798,900],[7241,5619,900],[7122,5509,900],[6873,5381,900],[6812,5292,900],[6800,5040,900],[6970,4932,900],[7140,4825,900],[7088,4612,900],[7148,4444,900],[7209,4276,900],[7303,4084,900],[7306,3923,900],[7309,3761,900],[7263,3616,900],[7217,3470,900],[7097,3258,900],[6919,3017,900],[6741,2776,900],[6574,2627,900],[6406,2478,900],[6437,2395,900],[6423,2200,900],[6366,2020,900],[6308,1839,900],[6293,1665,900],[6278,1491,900],[6206,1389,900],[6379,1332,900],[6389,1074,900],[6304,943,900],[6219,811,900],[6081,686,900],[5986,528,900],[6006,408,900],[5965,256,900],[5924,104,900],[5684,10,900],[5637,-160,900],[5445,-331,900],[5252,-502,900],[5017,-650,900],[4782,-798,900],[4547,-946,900],[4374,-1039,900],[4201,-1132,900],[3997,-1253,900],[3793,-1374,900],[3535,-1489,900],[3278,-1605,900],[3202,-1706,900],[3077,-1776,900],[2860,-1957,900],[2632,-1990,900],[2472,-2103,900],[2238,-2156,900],[2003,-2210,900],[1907,-2172,900],[1774,-2225,900],[1589,-2224,900],[1404,-2223,900],[1236,-2155,900],[1017,-2023,900],[944,-1939,240],[1021,-1793,168],[1033,-1666,336],[878,-1538,120],[963,-1395,86],[1048,-1251,120],[885,-1137,900],[827,-1190,86],[691,-1420,86],[554,-1650,168],[504,-1687,240],[411,-1905,900],[319,-2123,900],[236,-2160,900],[57,-2030,900],[150,-1829,900],[243,-1627,168],[335,-1426,168],[258,-1358,62],[418,-1139,0],[325,-1120,43],[174,-1262,43],[22,-1404,168],[-113,-1396,240],[-254,-1534,240],[-395,-1672,900],[-345,-1467,900],[-296,-1261,900],[-516,-1354,900],[-628,-1223,900],[-532,-1088,900],[-306,-953,900],[-289,-870,900],[-166,-736,900],[-44,-602,900],[0,-456,900],[44,-311,900],[11,-74,900],[88,-43,900],[126,128,900],[98,190,528],[235,265,528],[388,284,432],[651,208,336],[796,269,528],[962,480,240],[1053,353,29],[1144,227,29],[1218,228,0],[1128,364,29],[1038,499,900],[1150,609,900],[961,788,336],[879,946,900],[657,1101,900],[435,1256,900],[256,1296,900],[150,1440,900],[18,1470,528],[-156,1381,528],[-330,1293,528],[-390,1212,528],[-604,1210,900],[-714,1084,900],[-800,893,528],[-990,817,900],[-1102,830,900],[-1162,928,900],[-1275,978,900],[-1525,954,900],[-1649,861,900],[-1630,718,900],[-1838,699,900],[-2024,749,240],[-1983,859,86],[-2068,965,900],[-2203,850,900],[-2309,614,900],[-2475,458,900],[-2500,379,900],[-2437,253,900],[-2566,94,900],[-2665,56,900],[-2767,173,900],[-2924,-17,900],[-3049,-76,900],[-3110,-8,900],[-3311,52,900],[-3513,113,900],[-3714,174,900],[-3925,294,900],[-4066,417,900],[-4221,409,900],[-4376,400,900],[-4524,465,900],[-4717,632,900],[-4909,798,900],[-5030,938,900],[-5270,1076,900],[-5439,1289,900],[-5649,1289,900],[-5853,1310,900],[-6139,1247,900],[-6393,1215,900],[-6549,1218,900],[-6705,1222,900],[-6965,1286,900],[-7122,1355,900],[-7280,1424,900],[-7529,1586,900],[-7778,1747,900],[-7895,1854,900],[-7943,1961,900],[-8082,2134,900],[-8221,2306,900],[-8268,2534,900],[-8315,2761,900],[-8332,2951,900],[-8349,3141,900],[-8315,3287,900],[-8448,3497,900],[-8371,3512,0],[-8505,3681,900],[-8638,3850,900],[-8633,3898,900],[-8723,4065,900],[-8813,4232,900],[-8877,4501,900],[-8851,4536,900],[-8943,4723,900],[-9036,4910,900],[-9128,5097,900],[-9148,5330,900],[-9201,5460,900],[-9232,5700,900],[-9209,5894,900],[-9186,6087,900],[-9186,6283,900],[-9185,6479,900],[-9202,6647,900],[-9099,6861,900],[-9061,7023,900],[-9199,7054,900],[-9366,7141,900],[-9419,7291,900],[-9523,7447,900],[-9736,7540,900],[-9993,7545,900],[-10251,7550,0],[-10509,7555,0],[-10767,7560,900],[-11024,7638,900],[-11282,7716,900],[-11474,7840,0],[-11666,7965,0],[-11858,8090,900],[-12030,8257,900],[-12202,8425,900],[-12373,8593,900],[-12577,8662,900],[-12781,8732,900],[-12985,8801,900],[-13214,8813,900],[-13443,8824,900],[-13672,8836,0],[-13902,8847,900],[-14125,8979,0],[-14349,9111,900],[-14573,9242,0],[-14797,9374,900],[-14873,9521,900],[-14950,9668,900],[-15141,9800,0],[-15332,9931,900],[-15524,10062,0],[-15715,10194,900],[-15811,10325,900],[-15906,10456,900],[-15869,10565,900],[-16036,10696,900],[-16210,10908,900],[-16384,11121,900],[-16557,11334,900],[-16739,11468,0],[-16920,11602,0],[-17101,11736,900],[-17218,11951,900],[-17336,12167,900],[-17482,12299,900],[-17629,12431,900],[-17778,12483,900],[-17826,12586,900],[-18037,12664,900],[-18249,12741,900],[-18420,12772,900],[-18591,12803,900],[-18592,12753,900],[-18824,12652,900],[-18840,12750,900],[-18999,12857,900],[-19158,12964,900],[-19252,13082,0],[-19346,13200,900],[-19561,13364,900],[-19584,13472,900],[-19793,13654,0],[-20002,13835,0],[-20211,14016,900],[-20420,14198,900],[-20628,14379,900],[-20837,14560,900],[-21046,14742,900],[-21255,14923,900],[-21428,15119,900],[-21601,15315,900],[-21774,15511,900],[-21947,15707,900],[-22155,15803,900],[-22425,15800,0],[-22696,15796,0],[-22966,15793,900],[-23220,15750,0],[-23474,15707,900],[-23578,15761,900],[-23845,15696,900],[-24112,15631,900],[-24352,15618,0],[-24592,15605,900],[-24876,15647,900],[-25160,15688,0],[-25444,15729,0],[-25728,15771,0],[-26012,15812,0],[-26296,15853,900],[-26431,15940,900],[-26544,16217,900],[-26685,16278,900],[-26798,16142,900],[-27027,16102,0],[-27256,16062,900],[-27142,16290,900],[-27333,16391,900],[-27524,16493,900],[-27697,16637,900],[-27871,16781,900],[-28011,16964,900],[-28152,17147,900],[-28184,17379,0],[-28215,17612,900],[-28247,17844,168],[-28063,17887,240],[-28189,18006,900],[-28085,18153,62],[-28114,18232,62],[-28332,18174,120],[-28550,18117,0],[-28767,18059,900],[-28943,18166,0],[-29118,18273,900],[-29297,18502,900],[-29476,18731,900],[-29553,19000,900],[-29629,19269,900],[-29875,19427,900],[-29908,19574,900],[-29849,19766,900],[-29975,19912,900],[-30177,19955,900],[-30358,19913,900],[-30539,19870,900],[-30752,19960,0],[-30965,20049,900],[-31178,20138,900],[-31440,20282,900],[-31702,20425,900],[-31963,20569,900],[-32225,20713,0],[-32487,20856,0],[-32749,21000,900],[-33010,21143,900],[-33169,21284,900],[-33328,21424,900],[-33417,21554,900],[-33505,21683,900],[-33577,21890,900],[-33650,22096,900],[-33698,22380,900],[-33746,22664,900],[-33794,22948,900],[-33842,23232,900],[-33941,23425,0],[-34039,23618,0],[-34138,23811,900],[-34129,24106,0],[-34120,24401,900],[-34111,24696,900],[-34144,24864,900],[-34178,25033,900],[-34289,25251,0],[-34401,25469,0],[-34513,25687,900],[-34598,25756,900],[-34705,25633,168],[-34812,25510,528],[-35054,25422,900],[-35296,25333,900],[-35399,25176,900],[-35608,25123,900],[-35816,25069,900],[-35903,24933,900],[-35990,24798,900],[-36128,24748,900],[-36241,24601,900],[-36353,24455,900],[-36557,24321,900],[-36717,24317,900],[-36877,24313,900],[-37023,24253,900],[-37170,24192,900],[-37330,24206,900],[-37497,24425,0],[-37665,24643,240],[-37662,24832,168],[-37660,25022,86],[-37749,25088,86],[-37893,24920,120],[-38075,24796,900],[-38257,24671,900],[-38268,24501,336],[-38280,24331,900],[-38412,24259,900],[-38544,24186,900],[-38735,24262,900],[-38842,24394,900],[-38850,24580,900],[-38859,24766,900],[-38990,24925,900],[-39182,24887,0],[-39375,24849,900],[-39411,24957,900],[-39628,25084,900],[-39781,25270,900],[-39878,25461,0],[-39975,25652,0],[-40072,25842,336],[-40204,25978,900],[-40377,26016,0],[-40550,26055,120],[-40679,26243,120],[-40720,26099,86],[-40762,25954,168],[-40683,25786,168],[-40605,25619,240],[-40707,25433,0],[-40810,25248,900],[-41019,25117,900],[-41226,25101,900],[-41433,25085,900],[-41731,25117,900],[-42029,25148,900],[-42327,25179,900],[-42527,25275,0],[-42726,25371,900],[-42901,25245,900],[-43076,25119,900],[-43251,24993,900],[-43382,24773,900],[-43513,24553,900],[-43644,24333,240],[-43831,24217,120],[-43996,24006,43],[-43930,23962,43],[-43724,24029,86],[-43508,24020,336],[-43334,23975,528],[-43159,23930,900],[-43089,23784,900],[-43080,23561,900],[-43072,23339,900],[-42961,23087,0],[-42850,22836,0],[-42740,22585,900],[-42629,22333,900],[-42828,22271,900],[-42936,22383,900],[-43045,22494,900],[-43109,22670,900],[-43263,22819,0],[-43418,22968,900],[-43573,23118,900],[-43546,23361,528],[-43396,23469,900],[-43622,23587,900],[-43897,23669,0],[-44173,23751,0],[-44448,23833,900],[-44724,23915,900],[-44854,24000,900],[-44984,24085,900],[-45045,24229,900],[-45245,24384,900],[-45290,24544,0],[-45336,24703,900],[-45442,24756,900],[-45540,24900,900],[-45412,25023,900],[-45558,25071,900],[-45587,25259,900],[-45617,25446,900],[-45517,25485,900],[-45567,25756,900],[-45521,25777,900],[-45575,25980,900],[-45630,26183,900],[-45685,26386,900],[-45754,26369,900],[-45858,26508,900],[-45963,26648,900],[-46173,26801,900],[-46326,26789,900],[-46479,26777,900],[-46602,26843,900],[-46706,26955,900],[-46809,27066,900],[-46914,27105,900],[-46907,27194,900],[-47062,27258,900],[-47247,27229,900],[-47433,27201,900],[-47490,27389,432],[-47273,27484,900],[-47056,27579,900],[-46988,27694,528],[-47046,27843,900],[-47206,27985,0],[-47367,28127,900],[-47527,28268,432],[-47612,28540,336],[-47625,28696,336],[-47639,28852,336],[-47541,28956,432],[-47590,29165,432],[-47703,29152,432],[-47740,29366,336],[-47662,29399,336],[-47727,29648,336],[-47792,29897,240],[-47857,30146,0],[-47922,30395,240],[-47928,30583,240],[-47934,30772,240],[-47848,30997,240],[-47662,31190,0],[-47475,31383,900],[-47266,31500,0],[-47057,31617,0],[-46848,31733,0],[-46639,31850,900],[-46398,31830,0],[-46156,31809,900],[-45957,31702,900],[-45759,31595,900],[-45569,31538,900],[-45379,31482,900],[-45284,31551,900],[-45321,31655,900],[-45192,31858,900],[-45064,32062,900],[-44905,32117,900],[-44746,32173,900],[-44527,32173,900],[-44432,32373,900],[-44227,32466,900],[-44022,32560,900],[-43918,32687,0],[-43815,32814,900],[-43636,32785,900],[-43456,32756,900],[-43172,32786,900],[-42887,32816,900],[-42602,32846,900],[-42504,32633,900],[-42456,32390,900],[-42408,32146,900],[-42360,31903,900],[-42391,31693,0],[-42423,31482,0],[-42454,31272,528],[-42401,31044,528],[-42349,30815,528],[-42296,30587,432],[-42243,30358,432],[-42142,30143,336],[-42040,29927,240],[-41939,29711,120],[-41837,29496,900],[-41735,29698,120],[-41634,29900,240],[-41568,30123,0],[-41502,30347,0],[-41435,30571,432],[-41328,30770,528],[-41220,30969,528],[-41103,31152,900],[-40987,31336,900],[-40827,31528,900],[-40668,31721,900],[-40509,31913,900],[-40349,32106,900],[-40153,32281,900],[-39957,32456,900],[-39760,32631,900],[-39564,32806,900],[-39358,32937,900],[-39152,33068,0],[-38946,33199,900],[-38740,33330,900],[-38477,33463,900],[-38213,33595,0],[-37950,33728,900],[-37687,33783,900],[-37423,33838,900],[-37260,33847,900],[-37097,33856,900],[-36842,33823,900],[-36586,33789,900],[-36330,33756,900],[-36106,33673,0],[-35882,33590,0],[-35657,33507,900],[-35433,33424,900],[-35174,33471,900],[-34916,33517,900],[-34657,33563,900],[-34365,33511,900],[-34073,33458,900],[-33781,33406,900],[-33548,33304,900],[-33346,33303,900],[-33145,33301,900],[-32996,33333,900],[-32847,33366,900],[-32621,33266,900],[-32394,33166,900],[-32158,33147,900],[-32136,33215,900],[-31965,33161,900],[-31794,33108,900],[-31646,33024,900],[-31498,32941,900],[-31339,32963,0],[-31180,32985,900],[-30984,32875,0],[-30788,32764,900],[-30565,32803,0],[-30342,32841,900],[-30144,32722,0],[-29946,32602,0],[-29748,32482,900],[-29550,32363,900],[-29407,32194,0],[-29263,32025,900],[-29120,31857,900],[-28920,31675,900],[-28720,31493,900],[-28520,31312,900],[-28320,31130,900],[-28120,30948,900],[-28005,30803,900],[-27891,30657,900],[-27729,30550,900],[-27566,30442,900],[-27374,30261,0],[-27182,30081,900],[-26990,29900,900],[-26751,29757,900],[-26512,29614,0],[-26273,29472,0],[-26034,29329,900],[-25914,29330,900],[-25714,29157,900],[-25514,28983,900],[-25314,28809,900],[-25188,28776,900],[-25068,28617,900],[-24824,28461,900],[-24580,28305,900],[-24337,28149,900],[-24194,28003,900],[-24051,27857,900],[-23909,27711,900],[-23892,27625,900],[-23731,27547,900],[-23471,27574,900],[-23212,27602,900],[-22945,27725,0],[-22678,27848,0],[-22411,27971,0],[-22145,28094,900],[-21993,28075,900],[-21754,28147,900],[-21556,28122,900],[-21359,28097,900],[-21136,27999,900],[-20951,28001,900],[-20766,28004,900],[-20612,28051,900],[-20459,28097,900],[-20321,28203,0],[-20184,28308,900],[-19953,28382,900],[-19679,28389,900],[-19443,28483,0],[-19207,28577,0],[-18971,28670,900],[-18735,28764,900],[-18500,28858,900],[-18363,28994,900],[-18227,29130,900],[-18143,29279,900],[-18060,29429,900],[-17913,29595,900],[-17767,29761,900],[-17571,29867,0],[-17376,29973,900],[-17219,29961,900],[-17118,30149,900],[-17018,30337,900],[-16917,30525,900],[-16819,30646,900],[-16720,30766,900],[-16721,30927,900],[-16548,31115,900],[-16484,31377,900],[-16315,31524,0],[-16146,31672,900],[-15977,31819,900],[-16093,31971,900],[-16208,32124,900],[-16235,32247,900],[-16250,32507,0],[-16264,32767,0],[-16279,33027,0],[-16293,33286,900],[-16308,33546,900],[-16259,33758,0],[-16210,33969,900],[-16161,34180,900],[-16075,34395,900],[-15989,34610,900],[-15994,34846,900],[-16110,35074,0],[-16226,35302,0],[-16342,35530,900],[-16393,35806,900],[-16445,36082,900],[-16539,36293,900],[-16632,36504,900],[-16683,36755,900],[-16734,37005,900],[-16785,37256,0],[-16836,37507,900],[-16887,37757,900],[-16958,38005,900],[-17030,38252,0],[-17101,38499,0],[-17173,38747,0],[-17245,38994,900],[-17356,39238,900],[-17467,39482,900],[-17578,39725,0],[-17690,39969,900],[-17676,40239,900],[-17661,40509,900],[-17647,40779,900],[-17633,41049,900],[-17619,41319,900],[-17605,41589,900],[-17591,41859,900],[-17577,42129,900],[-17563,42399,900],[-17549,42669,900],[-17732,42893,0],[-17915,43117,900],[-18179,43237,0],[-18443,43357,900],[-18651,43415,0],[-18859,43474,900],[-18981,43614,900],[-19073,43848,900],[-19166,44082,900],[-19304,44199,900],[-19509,44283,900],[-19715,44366,0],[-19920,44450,900],[-20053,44592,900],[-20186,44735,900],[-20235,44879,900],[-20083,44945,240],[-20102,45086,900],[-20355,45178,900],[-20607,45271,0],[-20860,45364,900],[-20956,45478,900],[-20989,45703,900],[-21154,45889,900],[-21318,46074,900],[-21538,46004,0],[-21757,45934,900],[-21976,45864,900],[-22195,45794,900],[-22353,45795,0],[-22512,45796,900],[-22621,45748,900],[-22876,45789,0],[-23130,45829,0],[-23384,45870,900],[-23614,45877,0],[-23844,45884,900],[-24082,45950,900],[-24320,46016,900],[-24529,46115,900],[-24739,46215,900],[-24897,46355,900],[-24995,46581,0],[-25093,46807,0],[-25191,47032,900],[-25206,47241,528],[-25079,47501,528],[-25169,47757,900],[-25260,48013,0]];
+const MUD = [[[-12820,46465],[-12819,46280],[-12670,46092],[-12531,45722],[-12531,45537],[-12276,45213],[-12199,45216],[-12127,45121],[-11980,45124],[-11910,45031],[-11547,45027],[-11436,45170],[-11433,45354],[-11359,45444],[-11391,45768],[-11683,45216],[-12051,45491],[-12127,45491],[-12385,45820],[-12383,45910],[-12526,46088],[-12526,46369],[-12633,46601],[-12710,46601],[-12820,46465]],[[-12383,46188],[-12387,46092],[-12197,45864],[-12127,45864],[-11938,46369],[-11720,46740],[-11763,46884],[-12383,46188]],[[-11720,46002],[-11722,45820],[-11612,45768],[-11581,45910],[-11433,46098],[-11611,46144],[-11720,46002]],[[-11724,46465],[-11688,46415],[-11504,46465],[-11612,46601],[-11724,46465]]];
+const LAT0 = -37.8597222, LON0 = 144.9025, MX = 87662, MZ = 110990;
+const at = (lon, lat) => [(lon - LON0) * MX, -(lat - LAT0) * MZ];
+const org = { x: 0, z: 0 };  // the drawn scene is re-centred now and then so numbers stay small; world = scene + org
+const START = { x: 385, z: 30 }, RACE = { x: 2600, z: 1500 };
+const SIDE = 1, EDGE = COAST.length, G = 500, segGrid = new Map(), rings = [COAST, ...MUD];
+for (const ring of rings) for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1]; for (let gx = floor(min(a[0], b[0]) / G); gx <= floor(max(a[0], b[0]) / G); gx++) for (let gz = floor(min(a[1], b[1]) / G); gz <= floor(max(a[1], b[1]) / G); gz++) { const k = gx + ',' + gz; (segGrid.get(k) || segGrid.set(k, []).get(k)).push(a, b); } }
+function shore(x, z, R) { // nearest shoreline within R metres
+  let d2 = R * R, o = { d: R, x: 0, z: 0 }; for (let gx = floor((x - R) / G); gx <= floor((x + R) / G); gx++) for (let gz = floor((z - R) / G); gz <= floor((z + R) / G); gz++) { const L = segGrid.get(gx + ',' + gz); if (L) for (let i = 0; i < L.length; i += 2) { const a = L[i], b = L[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], t = clamp(((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz || 1), 0, 1), px = a[0] + ux * t, pz = a[1] + uz * t, q = (x - px) ** 2 + (z - pz) ** 2; if (q < d2) { d2 = q; o = { d: sqrt(q), x: px, z: pz }; } } } return o; }
+const inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const afloat = (x, z) => inRing(COAST, x, z) && !MUD.some(m => inRing(m, x, z));
+function openWater(x, z, a) { // open water in one direction, metres
+  const dx = sin(a), dz = -cos(a); let best = 60000; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const p = r[j], ex = r[i][0] - p[0], ez = r[i][1] - p[1], den = dx * ez - dz * ex; if (abs(den) < 1e-6) continue; const qx = p[0] - x, qz = p[1] - z, t = (qx * ez - qz * ex) / den, s = (qx * dz - qz * dx) / den; if (t > 0 && t < best && s >= 0 && s <= 1) best = t; } return best; }
+function fetchFrom(x, z, dir) { let s = 0, w = 0; for (let i = -3; i <= 3; i++) { const o = i * 9 * D, c = cos(o) ** 2; s += openWater(x, z, dir + o) * c; w += c; } return s / w; }
+const latlon = () => { const la = abs(LAT0 - (org.z + st.z) / MZ), lo = LON0 + (org.x + st.x) / MX, f = v => `${floor(v)}°${((v % 1) * 60).toFixed(1).padStart(4, '0')}′`; return `${f(la)} S, ${f(lo)} E`; };
+const PLACES = [['Melbourne', 144.963, -37.812, 'c'], ['Williamstown', 144.896, -37.862, 'r'], ['Altona', 144.83, -37.866, 'r'], ['St Kilda', 144.982, -37.866, 'l'], ['Brighton', 144.992, -37.912, 'l'], ['Sandringham', 145.006, -37.952, 'l'], ['Mordialloc', 145.09, -38.008, 'l'], ['Frankston', 145.124, -38.143, 'l'], ['Mornington', 145.04, -38.222, 'l'], ['Dromana', 144.968, -38.338, 'l'], ['Rosebud', 144.905, -38.364, 'c'], ['Sorrento', 144.742, -38.352, 'c'], ['Queenscliff', 144.655, -38.268, 'r'], ['St Leonards', 144.712, -38.17, 'r'], ['Portarlington', 144.655, -38.122, 'r'], ['Geelong', 144.345, -38.190, 'l'], ['Werribee South', 144.685, -37.966, 'r'], ['Point Cook', 144.79, -37.918, 'r']];
+const nearestPlace = () => { let b = 1e9, n = ''; for (const [p, lo, la] of PLACES) { const [x, z] = at(lo, la), d = hypot(x - org.x - st.x, z - org.z - st.z); if (d < b) { b = d; n = p; } } return [n, b]; };
+
+/* ───────── the land around the bay ───────── */
+const faceUp = g => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); };
+const uNight = { value: 0 };
+const landShader = (o = {}) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...S, uNight }, defines: o,
+  vertexShader: /* glsl */`attribute vec3 color; varying vec3 vC, vP, vN, vL; varying float vH; void main(){ vC = color; vec4 p = vec4(position, 1.); vec3 n = normal; vH = 0.; vL = position;
+    #ifdef USE_INSTANCING
+      vH = fract(instanceMatrix[3].x * .173 + instanceMatrix[3].z * .311); vL = position * vec3(length(instanceMatrix[0]), length(instanceMatrix[1]), length(instanceMatrix[2])); p = instanceMatrix * p; n = mat3(instanceMatrix) * n; vC *= .72 + .5 * vH;
+    #endif
+    p = modelMatrix * p; vec3 v = p.xyz - cameraPosition; float d = length(v.xz); v.y -= d * d / 14.87e6;   // the earth curves: low shores drop below the horizon
+    vP = cameraPosition + v; vN = n; float s = d > 6000. ? (6000. + (d - 6000.) * .055) / d : 1.;             // pull distant hills in along the line of sight
+    gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + v * s, 1.); }`,
+  fragmentShader: `varying vec3 vC, vP, vN, vL; varying float vH; uniform float uNight; ${SKY} float h1(vec3 p){ return fract(sin(dot(p, vec3(12.98, 78.23, 37.7))) * 4375.5); }
+    void main(){ vec3 n = normalize(vN), v = vP - cameraPosition; float d = length(v); vec3 c = vC, lit = vec3(0.);
+    #ifdef WIN
+      if (abs(n.y) < .5) { vec3 g = floor(vec3(vL.x / WIN.x, vL.y / WIN.y, vL.z / WIN.x)); vec2 f = fract(vec2((vL.x + vL.z) / WIN.x, vL.y / WIN.y)); float w = step(.18, f.x) * step(f.x, .82) * step(.28, f.y) * step(f.y, .82) * smoothstep(9000., 2500., d) + .45 * smoothstep(2500., 9000., d), on = step(WIN.z, h1(g + vH * 91.)); c = mix(c, c * .45, w * .8); lit = vec3(1., .74, .42) * w * on * uNight * .75; }
+    #endif
+    c *= skyRaw(vec3(0., 1., 0.), 6.).rgb * (.6 + .4 * n.y) + uSunCol * uPower * 2.2 * max(dot(n, uSun), 0.);
+    c = mix(c + lit, hazeAt(v), 1. - exp(-d * uHaze)); gl_FragColor = vec4(c, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` });
+const landMat = landShader(), townMat = landShader({ WIN: 'vec3(3.2, 3.1, .62)' }), towerMat = landShader({ WIN: 'vec3(4.2, 3.8, .45)' });
+const land = new THREE.Group(); scene.add(land);
+const paint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+// hills: lon, lat, height, spread, ridge direction and stretch
+const HILLS = [[144.425, -37.948, 319, 1500, .4, 1.5], [144.45, -37.93, 190, 1500, .4, 1.8], [145.352, -37.828, 633, 3600, .2, 2.6], [145.30, -37.86, 300, 3500, .2, 2.2], [144.58, -37.375, 1000, 4200, 1.3, 2.4], [144.25, -37.80, 420, 6000, .2, 3], [144.955, -38.355, 305, 1700, .7, 1.8], [144.985, -38.385, 230, 3000, .7, 2.2], [145.018, -38.272, 160, 1300, .5, 1.5], [145.097, -38.19, 140, 2400, .4, 2], [144.62, -38.16, 125, 3200, 1.4, 1.8], [144.30, -38.18, 180, 3500, 1.2, 2], [145.022, -37.978, 17, 2200, .6, 2.2], [145.0, -37.90, 9, 3500, 0, 1.5], [144.74, -38.345, 32, 2500, 1.7, 2.4]].map(([lo, la, h, s, a, k]) => { const [x, z] = at(lo, la); return { x, z, h, s, c: cos(a), n: sin(a), k }; });
+const elev = (x, z) => { let e = 3.2; for (const { x: a, z: b, h, s, c, n, k } of HILLS) { const dx = x - a, dz = z - b, p = (dx * c + dz * n) / s, q = (-dx * n + dz * c) / (s * k); const r = p * p + q * q; if (r < 9) e += h * exp(-r * .9); } return e; };
+{
+  const noise = (x, z) => sin(x / 310 + sin(z / 270) * 1.6) * .5 + sin(z / 190 + sin(x / 420) * 2) * .35 + sin((x + z) / 97) * .15;
+  for (const o of HILLS) { if (o.h < 60) continue; const A = 48, B = 14, p = [], c = [], id = []; for (let i = 0; i <= B; i++) for (let j = 0; j < A; j++) { const t = i / B * 1.75, a = j / A * 2 * PI, u = cos(a) * t * o.s, v = sin(a) * t * o.s * o.k, x = o.x + u * o.c - v * o.n, z = o.z + u * o.n + v * o.c, n = noise(x, z), e = o.h * exp(-t * t * .9) * (1 + n * .16) - (i === B ? 40 : 0); p.push(x, e, z); const g = .8 + .4 * n; c.push(.075 * g, .105 * g, .062 * g); if (i < B) { const q = i * A + j, r = i * A + (j + 1) % A; id.push(q, r, q + A, r, r + A, q + A); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id); g.computeVertexNormals(); faceUp(g); const m = new THREE.Mesh(g, landMat); m.frustumCulled = false; m.renderOrder = -8; land.add(m); }
+}
+const inland = COAST.map((p, i) => { const a = COAST[max(0, i - 1)], b = COAST[min(EDGE - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = hypot(dx, dz) || 1; return [-dz / l * SIDE, dx / l * SIDE]; });
+const rocky = (x, z) => (x < 2400 && z < 2600 && z > -1500) || x < -9000 && x > -26000;
+{
+  const p = [], c = [], id = [], K = 7; const strip = (P, N, W, close) => { const base = p.length / 3; P.forEach(([x, z], i) => { const [nx, nz] = N(i), w = W(i), e = elev(x + nx * min(w, 90), z + nz * min(w, 90)), rk = rocky(x, z), H = [[-7, -2.6], [0, -.15], [min(w, 6), .7], [min(w, 20), 1.7], [min(w, 60), max(2.2, e * .8)], [min(w, 260), e + 1.2], [w, max(e, elev(x + nx * w, z + nz * w)) + 3]];
+      H.forEach(([o, y], j) => { p.push(x + nx * o, y, z + nz * o); const g = .85 + .3 * sin(x * .013 + z * .017 + j); c.push(...(j < 3 ? (rk ? [.21, .20, .18] : [.46, .40, .29]) : j < 4 ? [.20, .20, .11] : [.105 * g, .140 * g, .066 * g])); }); if (i < P.length - 1) for (let j = 0; j < K - 1; j++) { const a = base + i * K + j, b = a + K; id.push(a, b, a + 1, b, b + 1, a + 1); } }); };
+  strip(COAST, i => inland[i], i => COAST[i][2]);
+  for (const m of MUD) { const cx = m.reduce((a, q) => a + q[0], 0) / m.length, cz = m.reduce((a, q) => a + q[1], 0) / m.length; strip(m, i => { const dx = cx - m[i][0], dz = cz - m[i][1], l = hypot(dx, dz) || 1; return [dx / l, dz / l]; }, i => hypot(cx - m[i][0], cz - m[i][1])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id); g.computeVertexNormals(); faceUp(g); const m = new THREE.Mesh(g, landMat); m.frustumCulled = false; m.renderOrder = -7; land.add(m);
+}
+// what stands on it: lon, lat, reach in km, then how thick the houses, trees and apartment blocks are
+const ZONES = [[144.898, -37.864, 2.2, .75, .5, 0], [144.915, -37.842, 1.5, .25, .05, .1], [144.945, -37.848, 2.4, .6, .35, .45], [144.978, -37.872, 2.2, .7, .5, .22], [145.0, -37.94, 7, .7, .8, .02], [145.10, -38.07, 9, .6, .5, .01], [145.04, -38.20, 7, .35, .9, 0], [144.87, -38.35, 10, .4, .9, 0], [144.83, -37.87, 3.2, .7, .25, 0], [144.70, -37.97, 6, .08, .15, 0], [144.37, -38.14, 6, .6, .4, .04], [144.65, -38.11, 4, .4, .4, 0], [144.68, -38.22, 6, .3, .5, 0]].map(([lo, la, r, ...v]) => [...at(lo, la), r * 1000, ...v]);
+const zone = (x, z) => { let H = .05, T = .22, A = 0, w = .15; for (const [a, b, r, h, t, k] of ZONES) { const e = exp(-(((x - a) ** 2 + (z - b) ** 2) / (r * r))); H += h * e; T += t * e; A += k * e; w += e; } const s = max(w, .6); return [H / s, T / s, A / s]; };
+const houseGeo = (() => { const b = new THREE.BoxGeometry(1, .62, 1).translate(0, .31, 0).toNonIndexed(), r = new THREE.CylinderGeometry(.001, .80, .40, 4, 1).rotateY(PI / 4).translate(0, .82, 0).toNonIndexed(), g = new THREE.BufferGeometry(); paint(b, [.40, .38, .34]); paint(r, [.115, .088, .080]); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array([...b.attributes[k].array, ...r.attributes[k].array]), 3)); return g; })();
+const pool = (g, m, n) => { const k = new THREE.InstancedMesh(g, m, n); k.frustumCulled = false; k.count = 0; k.renderOrder = -6; land.add(k); return k; };
+const trees = pool(paint(new THREE.IcosahedronGeometry(1, 0), [.060, .088, .046]), landMat, 2600), houses = pool(houseGeo, townMat, 1700), blocks = pool(paint(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), [.46, .46, .46]), towerMat, 260);
+const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 974634777) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+let townAt = null; const mL = new THREE.Matrix4(), qL = new THREE.Quaternion(), yL = new THREE.Vector3(0, 1, 0), vL1 = new THREE.Vector3(), vL2 = new THREE.Vector3();
+function buildTown(X, Z) { // fill the nearest few kilometres of foreshore
+  if (townAt && hypot(X - townAt[0], Z - townAt[1]) < 500) return; townAt = [X, Z]; let t = 0, h = 0, b = 0;
+  const L = []; for (let i = 0; i < EDGE - 1; i++) { const p = COAST[i], q = COAST[i + 1], d = hypot((p[0] + q[0]) / 2 - X, (p[1] + q[1]) / 2 - Z); if (d < 7500) L.push([d, i]); } L.sort((a, b) => a[0] - b[0]);
+  for (const [dist, i] of L) { const p = COAST[i], q = COAST[i + 1], l = hypot(q[0] - p[0], q[1] - p[1]), step = dist < 2500 ? 17 : 26, n = floor(l / step), w = min(p[2], q[2]); if (w < 30 || !n) continue; const [H, T, A] = zone(p[0], p[1]), N = inland[i], a = atan2(q[0] - p[0], q[1] - p[1]);
+    for (let j = 0; j < n; j++) for (let r = 0; r < 4; r++) { const e = hash(i, j, r), o = 24 + r * 30 + hash(i, j, r + 9) * 22; if (o > w) break; const f = (j + hash(i, r, j)) / n, x = mix(p[0], q[0], f) + N[0] * o, z = mix(p[1], q[1], f) + N[1] * o; if (hypot(x - 40, z) < 75) continue; const y = max(1.4, elev(x, z)) * (o < 60 ? .8 : 1) - .4, s = hash(j, i, r + 3);
+      qL.setFromAxisAngle(yL, a + (s < .2 ? .5 : 0)); if (r > 0 && e < A * .22 && b < 260) blocks.setMatrixAt(b++, mL.compose(vL1.set(x, y, z), qL, vL2.set(18 + s * 16, 14 + s * s * 42, 16 + s * 8))); else if (e < H * .52 && h < 1700) houses.setMatrixAt(h++, mL.compose(vL1.set(x, y, z), qL, vL2.set(9 + s * 9, 5.5 + hash(r, i, j) * 6, 9 + s * 5))); else if (e < H * .52 + T * .55 && t < 2600) { const k = 3 + s * 4.5; trees.setMatrixAt(t++, mL.compose(vL1.set(x, y + k * .55, z), qL, vL2.set(k * (1 + s * .5), k * .95, k))); } } }
+  trees.count = t; houses.count = h; blocks.count = b; for (const m of [trees, houses, blocks]) m.instanceMatrix.needsUpdate = true;
+}
+/* landmarks, placed from published coordinates and drawn simply */
+const solids = []; // things you can hit: [x1, z1, x2, z2, radius]
+{
+  const P = [], put = (g, c) => { const k = g.index ? g.toNonIndexed() : g; k.computeVertexNormals(); P.push([k, c]); };
+  const box = (x, z, w, h, d, c, y = 0, a = 0) => put(new THREE.BoxGeometry(w, h, d).rotateY(a).translate(x, y + h / 2, z), c), pole = (x, z, r, h, c, y = 0) => put(new THREE.CylinderGeometry(r, r, h, 10).translate(x, y + h / 2, z), c);
+  const beamTo = (x1, y1, z1, x2, y2, z2, r, c) => { const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2), l = a.distanceTo(b); put(new THREE.CylinderGeometry(r, r, l, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(yL, b.clone().sub(a).normalize())).translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2), c); };
+  const pier = (lo1, la1, lo2, la2, w) => { const a = at(lo1, la1), b = at(lo2, la2), l = hypot(b[0] - a[0], b[1] - a[1]), an = atan2(b[0] - a[0], b[1] - a[1]); box((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, w, 1.0, l, [.33, .30, .26], 1.9, an); for (let i = 0; i <= l / 22; i++) { const t = i * 22 / l; for (const s of [-1, 1]) pole(mix(a[0], b[0], t) + cos(an) * s * w * .42, mix(a[1], b[1], t) - sin(an) * s * w * .42, .35, 4.6, [.20, .18, .16], -2.5); } solids.push([...a, ...b, w / 2 + 1.5]); return [b, an]; };
+  // Gem Pier, Princes and Station piers, Kerferd Road, St Kilda, Brighton, Frankston, Mornington
+  pier(144.9035, -37.8622, 144.9066, -37.8612, 9); pier(144.9268, -37.8412, 144.9232, -37.8462, 26); const [sp, sa] = pier(144.9330, -37.8418, 144.9290, -37.8470, 45); pier(144.9560, -37.8503, 144.9548, -37.8524, 4); pier(144.9722, -37.8633, 144.9655, -37.8645, 7); pier(144.9850, -37.9080, 144.9835, -37.9092, 5); pier(145.1190, -38.1440, 145.1155, -38.1432, 5); pier(145.0325, -38.2150, 145.0318, -38.2130, 10);
+  const ship = (x, z, L, a, hull, top, deck) => { const c = cos(a), s = sin(a), o = (f, r) => [x + s * f + c * r, z + c * f - s * r]; box(...o(0, 0), L * .14, 11, L * .92, hull, 0, a); const [bx, bz] = o(L * .47, 0); put(new THREE.CylinderGeometry(.001, L * .098, L * .10, 4).rotateY(PI / 4).rotateX(PI / 2).scale(1, .55, 1).rotateY(a).translate(bx, 6.4, bz), hull); deck(o, a, L); solids.push([...o(-L / 2, 0), ...o(L / 2, 0), L * .07 + 2]); };
+  ship(sp[0] - cos(sa) * 44 - sin(sa) * 190, sp[1] + sin(sa) * 44 - cos(sa) * 190, 235, sa, [.80, .81, .82], 0, (o, a, L) => { box(...o(-6, 0), 28, 17, L * .72, [.86, .87, .88], 11, a); box(...o(-34, 0), 12, 10, 16, [.12, .22, .42], 28, a); });
+  ship(1130, -1500, 210, .35, [.16, .22, .30], 0, (o, a, L) => { const C = [[.45, .14, .10], [.12, .24, .36], [.42, .40, .36], [.14, .32, .20], [.50, .30, .10]]; for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) box(...o(-62 + i * 16, j * 13 - 6.5), 12.4, 5 + hash(i, j, 5) * 9, 14.5, C[floor(hash(i, j, 2) * 5)], 11, a); box(...o(-86, 0), 26, 22, 12, [.82, .83, .82], 11, a); });
+  for (let i = 0; i < 5; i++) { const x = 940 + i * 30, z = -1690 + i * 82, c = [.52, .16, .11]; for (const s of [-1, 1]) for (const f of [-1, 1]) pole(x + f * 9, z + s * 8, .9, 46, c); box(x + 14, z, 78, 3, 4, c, 45); beamTo(x, 74, z, x + 52, 47, z, .6, c); beamTo(x, 46, z, x, 74, z, 1, c); }
+  // West Gate Bridge
+  { const z = -3330, y = 54, c = [.44, .45, .46]; box(-250, z, 2300, 5, 34, c, y); for (let x = -1350; x <= 850; x += 112) if (abs(x + 370) > 160) box(x, z, 7, y, 14, [.40, .40, .39]); for (const x of [-538, -202]) { box(x, z, 8, 102, 5, c); for (const o of [-140, -95, 95, 140]) beamTo(x, 98, z, x + o, y + 5, z, .6, [.5, .5, .5]); } }
+  // Fawkner Beacon and the beacons of the dredged channel
+  { const [x, z] = at(144.9267, -37.95); for (const a of [-3, 3]) for (const b of [-3, 3]) pole(x + a, z + b, .35, 9, [.35, .33, .30], -2); box(x, z, 9, .7, 9, [.42, .42, .40], 6.6); box(x, z, 4, 3.4, 4, [.78, .20, .12], 7.3); pole(x, z, .18, 7, [.6, .6, .6], 10.7); solids.push([x, z, x, z, 6]); }
+  for (const z of [8300, 6500, 4700, 2950, 1250]) for (const s of [-1, 1]) { const x = 2140 + s * 95, c = s < 0 ? [.62, .05, .05] : [.03, .34, .14]; pole(x, z, .42, 7.5, [.22, .20, .18], -2); if (s < 0) box(x, z, 1.7, 1.9, 1.7, c, 5.4); else put(new THREE.ConeGeometry(1.15, 2.2, 10).translate(x, 6.5, z), c); solids.push([x, z, x, z, 1]); }
+  // Williamstown timeball tower and Hobsons Bay Yacht Club
+  { const [x, z] = at(144.9137, -37.8665); put(new THREE.CylinderGeometry(3.6, 4.8, 26, 12).translate(x - 60, 15, z + 40), [.17, .165, .16]); }
+  box(58, 6, 14, 3.6, 34, [.80, .81, .80], 1.6); box(56, 6, 13, 3.4, 32, [.16, .20, .25], 5.2); box(57, 6, 17, .4, 37, [.86, .87, .86], 8.6); box(67, 6, 7, .3, 35, [.45, .36, .27], 5.1); pole(78, 22, .16, 15, [.85, .86, .86], 1.6);
+  for (const z of [-34, 12, 58]) { box(176, z, 140, .5, 2.6, [.52, .50, .46], .25); for (let x = 112; x < 246; x += 16) pole(x, z + 1.9, .2, 5.2, [.24, .22, .20], -2.2); solids.push([108, z, 246, z, 2.4]); } box(106, 12, 2.6, .5, 96, [.52, .50, .46], .25);
+  const g = (() => { let n = 0; for (const [k] of P) n += k.attributes.position.count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0; for (const [k, c] of P) { const m = k.attributes.position.count; pos.set(k.attributes.position.array, o * 3); nor.set(k.attributes.normal.array, o * 3); for (let i = 0; i < m; i++) col.set(c, (o + i) * 3); o += m; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); q.setAttribute('color', new THREE.BufferAttribute(col, 3)); return q; })();
+  const m = new THREE.Mesh(g, landMat); m.frustumCulled = false; m.renderOrder = -6; land.add(m);
+  // the city: named towers at their real heights, then the crowd around them
+  const T = [[144.9655, -37.8237, 317, 40], [144.9645, -37.8216, 297, 40], [144.9628, -37.8086, 270, 42], [144.9532, -37.8152, 269, 46], [144.9703, -37.8144, 220, 44], [144.9707, -37.8150, 235, 44], [144.9602, -37.8247, 254, 36], [144.9576, -37.8187, 251, 50], [144.9560, -37.8165, 224, 44], [144.9625, -37.8178, 200, 46], [144.9665, -37.8118, 226, 44], [144.9612, -37.8105, 226, 34]];
+  for (let i = 0; i < 150; i++) { const k = hash(i, 1, 1), a = hash(i, 2, 1), b = hash(i, 3, 1); if (k < .55) T.push([144.952 + a * .021, -37.8192 + b * .012, 55 + hash(i, 4, 1) ** 2 * 130, 26 + a * 18]); else if (k < .75) T.push([144.956 + a * .014, -37.8285 + b * .006, 45 + hash(i, 4, 1) * 95, 24 + b * 14]); else if (k < .9) T.push([144.939 + a * .012, -37.822 + b * .01, 40 + hash(i, 4, 1) * 60, 28 + b * 14]); else T.push([144.970 + a * .008, -37.848 + b * .02, 35 + hash(i, 4, 1) * 45, 26 + b * 10]); }
+  const city = pool(paint(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), [.27, .30, .34]), towerMat, T.length); T.forEach(([lo, la, h, w], i) => { const [x, z] = at(lo, la); qL.setFromAxisAngle(yL, .35); city.setMatrixAt(i, mL.compose(vL1.set(x, 0, z), qL, vL2.set(w, h, w * (.8 + hash(i, 7, 1) * .5)))); }); city.count = T.length;
+}
+/* chart: the whole bay drawn on paper, with you on it */
+const track = []; const HOME = { x: -7500, z: 26300 };
+function drawBay(x, w, h, cx, cz, k, big) { // k pixels per metre
+  const X = a => w / 2 + (a - cx) * k, Y = b => h / 2 + (b - cz) * k, path = r => { x.beginPath(); r.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); }, u = big;
+  x.save(); x.beginPath(); x.rect(0, 0, w, h); x.clip(); x.lineJoin = 'round';
+  path(COAST); x.closePath(); x.fillStyle = '#e8ebe6'; x.fill();
+  x.save(); path(COAST); x.closePath(); x.clip(); for (const [t, c] of [[30, '#d5e2e6'], [17, '#c3d6dd'], [7, '#afc8d2']]) { x.strokeStyle = c; x.lineWidth = t * u; path(COAST); x.stroke(); } x.restore();
+  x.save(); x.beginPath(); x.rect(-9, -9, w + 18, h + 18); COAST.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); x.closePath(); x.clip('evenodd'); for (const [t, a] of [[90, .22], [50, .28], [24, .35]]) { x.strokeStyle = `rgba(206,178,112,${a})`; x.lineWidth = t * u; path(COAST); x.stroke(); } x.restore();
+  for (const m of MUD) { path(m); x.closePath(); x.fillStyle = '#dcc98f'; x.fill(); } x.strokeStyle = '#4c5358'; x.lineWidth = 1.5 * u; path(COAST); x.stroke(); x.lineWidth = u; for (const m of MUD) { path(m); x.stroke(); }
+  x.strokeStyle = '#7d8489'; for (const [a, b, c, d, r] of solids) if (r > 3 && k > .02) { x.lineWidth = max(1, r * 2 * k); x.beginPath(); x.moveTo(X(a), Y(b)); x.lineTo(X(c), Y(d)); x.stroke(); }
+  if (k > .012) for (const z of [8300, 6500, 4700, 2950, 1250]) for (const s of [-1, 1]) { x.fillStyle = s < 0 ? '#b8252a' : '#1c7d48'; x.beginPath(); x.arc(X(2140 + s * 95), Y(z), 3 * u, 0, 7); x.fill(); }
+  { const [a, b] = at(144.9267, -37.95); x.fillStyle = '#8b2fa0'; x.beginPath(); x.arc(X(a), Y(b), 3 * u, 0, 7); x.fill(); x.font = `400 ${11 * u}px ${FONT}`; x.textAlign = 'left'; x.fillStyle = '#5d666c'; if (k > .006) x.fillText('Fawkner Beacon', X(a) + 7 * u, Y(b) + 4 * u); }
+  x.font = `500 ${12 * u}px ${FONT}`; for (const [n, lo, la, al] of PLACES) { const [a, b] = at(lo, la); if (k < .009 && /Williams|Altona|Sandring|Rosebud|St Leon|Cook/.test(n)) continue; x.textAlign = al === 'l' ? 'left' : al === 'r' ? 'right' : 'center'; x.lineWidth = 3.5 * u; x.strokeStyle = '#efece2cc'; x.strokeText(n, X(a), Y(b) + 4 * u); x.fillStyle = '#3f474d'; x.fillText(n, X(a), Y(b) + 4 * u); }
+  x.font = `400 ${(k < .02 ? 21 : 16) * u}px ${PEN}`; x.fillStyle = '#5f86a0'; x.textAlign = 'center'; if (k < .03) x.fillText('Port Phillip', X(-3500), Y(29500)); if (k > .02) x.fillText('Hobsons Bay', X(2700), Y(900));
+  // course and track in pencil
+  if (race.on) { const Q = [race.c, ...race.marks].map(([a, b]) => [a + org.x, b + org.z]); x.setLineDash([6 * u, 4 * u]); x.strokeStyle = '#3b4248'; x.lineWidth = 1.5 * u; path([...Q, Q[0]]); x.stroke(); x.setLineDash([]); Q.forEach((q, i) => { x.fillStyle = i ? '#dc5a2c' : '#d9a514'; x.beginPath(); x.arc(X(q[0]), Y(q[1]), 4 * u, 0, 7); x.fill(); }); }
+  if (track.length > 1) { x.strokeStyle = '#1d2f73'; x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 3 * u]); path(track); x.lineTo(X(org.x + st.x), Y(org.z + st.z)); x.stroke(); x.setLineDash([]); }
+  { const a = X(100), b = Y(10); x.fillStyle = x.strokeStyle = '#1d2f73'; x.lineWidth = 1.6 * u; x.beginPath(); x.moveTo(a, b); x.lineTo(a, b - 15 * u); x.stroke(); x.beginPath(); x.moveTo(a, b - 15 * u); x.lineTo(a - 10 * u, b - 11.5 * u); x.lineTo(a, b - 8 * u); x.fill(); x.font = `400 ${14 * u}px ${PEN}`; x.textAlign = 'right'; x.fillText('HBYC', a - 12 * u, b - 7 * u); }
+  { x.save(); x.translate(X(org.x + st.x), Y(org.z + st.z)); x.strokeStyle = '#dc5a2c'; x.lineWidth = 2 * u; x.beginPath(); x.arc(0, 0, 13 * u, 0, 7); x.stroke(); x.rotate(st.psi); x.fillStyle = '#dc5a2c'; x.beginPath(); x.moveTo(0, -10 * u); x.quadraticCurveTo(6 * u, 0, 4 * u, 8 * u); x.lineTo(-4 * u, 8 * u); x.quadraticCurveTo(-6 * u, 0, 0, -10 * u); x.fill(); x.restore(); }
+  { x.save(); x.translate(34 * u, 36 * u); x.strokeStyle = x.fillStyle = '#1d2f73'; x.font = `400 ${14 * u}px ${PEN}`; x.textAlign = 'center'; x.fillText(`${wx.kn} kn`, 0, 34 * u); x.rotate(wx.dir + PI); x.lineWidth = 2.4 * u; x.beginPath(); x.moveTo(0, 17 * u); x.lineTo(0, -15 * u); x.moveTo(-6 * u, -8 * u); x.lineTo(0, -16 * u); x.lineTo(6 * u, -8 * u); x.stroke(); x.restore(); }
+  { const L = [10000, 5000, 2000, 1000, 500, 200].find(l => l * k < w * .34) || 100; x.strokeStyle = x.fillStyle = '#4c5358'; x.lineWidth = 1.6 * u; const a = 12 * u, b = h - 12 * u; x.beginPath(); x.moveTo(a, b - 5 * u); x.lineTo(a, b); x.lineTo(a + L * k, b); x.lineTo(a + L * k, b - 5 * u); x.stroke(); x.font = `400 ${12 * u}px ${FONT}`; x.textAlign = 'left'; x.fillText(L >= 1000 ? L / 1000 + ' km' : L + ' m', a + 5 * u, b - 5 * u); }
+  x.restore();
+}
+
+/* ───────── weather and swell: Open-Meteo, at the boat ───────── */
+// free and keyless; only the boat's place on the bay is sent, to about a kilometre. A reading only counts as live if its own time stamp is recent
+const wxUrls = (la, lo) => { const q = `?latitude=${la.toFixed(2)}&longitude=${lo.toFixed(2)}&cell_selection=sea&timeformat=unixtime&current=`; return [
+  `https://api.open-meteo.com/v1/forecast${q}temperature_2m,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`,
+  `https://marine-api.open-meteo.com/v1/marine${q}swell_wave_height,swell_wave_direction,swell_wave_period`]; };
+const melb = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long' }).formatToParts(d).map(q => [q.type, q.value])); return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour % 24, m: +p.minute, month: +p.month, day: p.weekday, time: new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', hour: 'numeric', minute: '2-digit' }).format(d) }; };
+const sky = { cloud: .45, rain: 0, vis: 30, temp: null }, report = { state: 'typical', note: '', src: null };
+function typical() { // what the bay usually does at this month and hour, used until or unless a live reading arrives
+  const { month: m, h } = melb(), s = m === 12 || m < 3 ? 0 : m < 6 ? 1 : m < 9 ? 2 : 3;
+  const [d, k, c] = [h < 9 ? [0, 8, .3] : h < 13 ? [180, 10, .35] : h < 20 ? [185, 15, .4] : [170, 9, .4], h < 11 ? [10, 9, .5] : h < 18 ? [190, 10, .5] : [20, 7, .5], [340, 15, .65], h < 12 ? [345, 13, .5] : [225, 15, .5]][s];
+  return { dir: d, kn: k, gust: Math.round(k * 1.3), cloud: c, rain: 0, vis: 30, temp: null };
+}
+let drift = null; // a new wind found while you sail arrives gradually
+function setWind(dir, kn, gust) {
+  const c0 = cos(wx.dir), s0 = sin(wx.dir), c = cos(dir), s = sin(dir); gustOff.x += (c - c0) * st.x + (s - s0) * st.z; gustOff.y += -(s - s0) * st.x + (c - c0) * st.z; // the gusts swing round the boat
+  Object.assign(wx, { dir, kn, gust, gusty: gust > kn * 1.3, shift: Math.round(clamp(3 + (gust / kn - 1) * 14, 3, 12)), cur: 0 });
+}
+function driftWind(dt) {
+  if (!drift) return; if (opt.wmode !== 'live') { drift = null; return; }
+  const turn = wrap(drift.dir - wx.dir), one = (a, b) => a + sign(b - a), tick = (drift.t += dt) > 2; if (tick) drift.t = 0;
+  const kn = tick ? one(wx.kn, drift.kn) : wx.kn; setWind(wx.dir + clamp(turn, -D * dt, D * dt), kn, max(kn, tick ? one(wx.gust, drift.gust) : wx.gust));
+  if (abs(turn) < .001 && wx.kn === drift.kn && wx.gust === drift.gust) drift = null;
+}
+function applyWeather(w, soft) {
+  const kn = max(2, Math.round(w.kn)), gust = max(kn, Math.round(w.gust || w.kn * 1.25)); drift = soft ? { dir: w.dir * D, kn, gust, t: 0 } : null; if (!soft) setWind(w.dir * D, kn, gust);
+  Object.assign(sky, { cloud: w.rain ? max(w.cloud, .84) : w.cloud, rain: w.rain, vis: w.vis, temp: w.temp }); sea.live = w.swell || null; refreshSky(!soft); if (!soft) updateWaves(0, true); chartTex.redraw();
+}
+const rainOf = c => c >= 95 || [65, 67, 75, 82, 86].includes(c) ? 1 : [63, 73, 81].includes(c) ? .7 : c >= 51 ? .35 : 0; // WMO weather codes
+const num = (v, a, b, d) => Number.isFinite(v) && v >= a && v <= b ? v : d;
+const recent = (t, now) => { const age = (now - t) / 3.6e6; return age <= 2 && age >= -.5; }; // false for NaN too
+function readSwell(j, X, Z, now = Date.now()) { // null unless the model really has a swell for this bay
+  const c = j?.current; if (!c || !recent(c.time * 1000, now)) return null;
+  const hs = num(c.swell_wave_height, 0, 12, null), dir = num(c.swell_wave_direction, 0, 360, null), T = num(c.swell_wave_period, 1, 30, null); if (hs === null || (hs >= .05 && (dir === null || T === null))) return null;
+  const [x, z] = at(j.longitude, j.latitude); if (!(inRing(COAST, x, z) || (z < 40000 && hypot(x - X, z - Z) < 9000))) return null; // the nearest sea cell can be out in Bass Strait, where the swell is nothing like the bay's
+  return { hs, dir: dir ?? 0, T: max(2, T ?? 8) };
+}
+function readCurrent(j, now = Date.now()) { // check shape, ranges and the date
+  const c = j?.current; if (!c) return null;
+  const kn = num(c.wind_speed_10m, 0, 90, null), dir = num(c.wind_direction_10m, 0, 360, null), t = c.time * 1000; if (kn === null || dir === null) return null;
+  if (!recent(t, now)) return null;
+  const rain = rainOf(num(c.weather_code, 0, 99, 0));
+  return { t, kn, dir, gust: num(c.wind_gusts_10m, kn, 130, null), cloud: num(c.cloud_cover, 0, 100, 45) / 100, rain, vis: num(c.visibility / 1000, .2, 80, rain ? 10 : 30), temp: num(c.temperature_2m, -5, 48, null), url: 'https://open-meteo.com/' };
+}
+let looking = false;
+function showReport() {
+  const words = `${compass(wx.dir)} ${wx.kn} kn${wx.gust > wx.kn + 2 ? `, gusting ${wx.gust}` : ''}${sky.temp !== null ? `, ${Math.round(sky.temp)}°` : ''}, ${skyWords()}${sea.live && sea.live.hs >= .05 ? `, ${sea.live.hs.toFixed(1)} m swell` : ''}`;
+  $('live').textContent = looking ? 'Looking up the weather on the bay…' : report.state === 'live' ? words + '. ' + report.note : report.note;
+  $('live').className = report.state; const a = $('src'); a.hidden = !(report.state === 'live' && report.src); if (report.src) { a.href = report.src; try { a.textContent = new URL(report.src).hostname.replace(/^www\./, ''); } catch { a.hidden = true; } }
+  if ($('chart').classList.contains('on')) fillChart();
+}
+const skyWords = () => sky.rain > .8 ? 'heavy rain' : sky.rain > .5 ? 'rain' : sky.rain > 0 ? 'light rain' : sky.cloud < .15 ? 'clear' : sky.cloud < .4 ? 'mostly clear' : sky.cloud < .7 ? 'part cloudy' : sky.cloud < .9 ? 'cloudy' : 'overcast';
+let lastLive = null, asked = null; // the reading in use, and where and when we last asked
+function useLive(r, soft) {
+  applyWeather(r, soft); lastLive = r; report.state = 'live'; report.src = r.url; report.base = report.note = `Modelled near ${r.place}, ${melb(new Date(r.t)).time}.`;
+}
+function useTypical(why) { sea.live = null; applyWeather(typical()); report.state = 'typical'; report.src = null; const n = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'Australia/Melbourne' }).format(new Date()); report.note = `${why} Sailing in typical ${n} conditions for this hour: ${compass(wx.dir)} ${wx.kn} kn.`; }
+async function lookUp(force, soft) { // soft: a quiet refresh under way, so nothing jumps
+  if (looking) return; const X = org.x + st.x, Z = org.z + st.z;
+  if (!force) try { const c = JSON.parse(localStorage.getItem('offing.wx') || 'null'); if (c && Date.now() - c.at < 15 * 6e4 && hypot(c.x - X, c.z - Z) < 3000 && c.r?.t) { asked = { x: c.x, z: c.z, at: c.at, ok: true }; useLive(c.r); return showReport(); } } catch {}
+  looking = true; asked = { x: X, z: Z, at: Date.now(), ok: false }; if (!soft) showReport(); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000); let why = 'Couldn’t reach the weather service.';
+  try {
+    const place = nearestPlace()[0], get = async u => { const r = await fetch(u, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('weather ' + r.status); return r.json(); };
+    const [a, b] = wxUrls(LAT0 - Z / MZ, LON0 + X / MX), [j, s] = await Promise.all([get(a), get(b).catch(() => null)]), w = readCurrent(j); looking = false; // no swell is no reason to lose the wind
+    if (w) {
+      w.place = place; w.swell = readSwell(s, X, Z); asked.ok = true; try { localStorage.setItem('offing.wx', JSON.stringify({ at: asked.at, x: X, z: Z, r: w })); } catch {}
+      if (opt.wmode === 'live') { const news = !soft || abs(w.kn - wx.kn) >= 3 || abs(wrap(w.dir * D - wx.dir)) > 20 * D; useLive(w, soft); if (playing && news) say(`${soft ? 'The wind is changing' : 'Live wind'}: ${compass(w.dir * D)} ${Math.round(w.kn)} knots.`, 5); }
+      return showReport();
+    }
+    why = 'The weather service had no current reading.';
+  } catch {}
+  finally { clearTimeout(timer); looking = false; }
+  if (report.state === 'live') report.note = report.base + ' No newer reading found.'; else if (opt.wmode === 'live' && !soft) useTypical(why); showReport();
+}
+function freshen() { // while sailing: every quarter hour, or once you are three kilometres on. A race keeps the wind it started with
+  if (opt.wmode !== 'live' || looking || race.on || !asked) return; const age = Date.now() - asked.at;
+  if (age > (asked.ok ? 15 : 5) * 6e4 || (age > 6e4 && hypot(org.x + st.x - asked.x, org.z + st.z - asked.z) > 3000)) lookUp(true, true);
+}
+
+/* ───────── sun, moon and cloud over Melbourne for the actual time ───────── */
+function sunPos(d = new Date()) { const n = d / 864e5 - 10957.5, g = (357.529 + .98560028 * n) * D, q = 280.459 + .98564736 * n, L = (q + 1.915 * sin(g) + .02 * sin(2 * g)) * D, e = 23.439 * D, ra = atan2(cos(e) * sin(L), cos(L)), dec = Math.asin(sin(e) * sin(L)), H = ((18.697374558 + 24.06570982441908 * n) % 24 * 15 + LON0) * D - ra, la = LAT0 * D; return { el: Math.asin(sin(la) * sin(dec) + cos(la) * cos(dec) * cos(H)) / D, az: atan2(-sin(H), Math.tan(dec) * cos(la) - sin(la) * cos(H)) }; }
+const STOPS = [ // sun height, then colours in linear light: overhead, horizon, sun, lit cloud, cloud shadow, strength, deep water, exposure
+  [-7, [.012,.021,.052], [.040,.058,.095], [.55,.68,1], [.11,.13,.19], [.022,.030,.050], .60, [.003,.007,.014], 1.45],
+  [-1, [.07,.11,.25], [.46,.31,.27], [1,.48,.24], [.52,.40,.42], [.14,.15,.24], .75, [.006,.014,.028], 1.20],
+  [7, [.17,.24,.42], [.86,.62,.42], [1,.60,.28], [1,.78,.60], [.36,.38,.50], 2.5, [.012,.026,.048], 1.02],
+  [16, [.13,.27,.54], [.72,.75,.77], [1,.84,.64], [1.12,1.06,1.0], [.40,.47,.59], 3.0, [.010,.032,.056], .93],
+  [46, [.05,.18,.52], [.50,.66,.82], [1,.96,.88], [1,1,1], [.52,.60,.74], 3.4, [.006,.038,.066], .86], [90, [.05,.17,.50], [.50,.66,.82], [1,.97,.91], [1,1,1], [.52,.60,.74], 3.5, [.006,.038,.066], .85]];
+const FIXED = { morning: [15, 88, .45], midday: [58, 8, .4], evening: [6, 262, .5], grey: [34, 330, .97] };
+let skyKey = '';
+function refreshSky(force) {
+  let { el, az } = sunPos(), { cloud, rain, vis } = sky; if (opt.wmode === 'mine') { [el, az, cloud] = FIXED[opt.sky]; az *= D; rain = 0; vis = 30; }
+  const key = [opt.wmode, opt.sky, Math.round(el / 2), cloud.toFixed(2), rain, vis].join(); if (!force && key === skyKey) return; skyKey = key;
+  let i = 1; while (i < STOPS.length - 1 && el > STOPS[i][0]) i++; const a = STOPS[i - 1], b = STOPS[i], t = clamp((el - a[0]) / (b[0] - a[0]), 0, 1), m = n => Array.isArray(a[n]) ? a[n].map((v, j) => mix(v, b[n][j], t)) : mix(a[n], b[n], t);
+  const g = smooth(.55, 1, cloud) * (rain ? 1 : .92), lum = mix(.05, 1, smooth(-6, 14, el)) * (1 - rain * .28), over = (c, k) => c.map((v, j) => mix(v, k[j] * lum, g));
+  const night = el < -3, k = { el: night ? 36 : max(el, 1.6), zen: over(m(1), [.36,.42,.48]), hor: over(m(2), [.60,.64,.67]), sun: over(m(3), [.9,.93,1]).map((v, j) => max(v, m(3)[j] * .5)), cloud: over(m(4), [.72,.75,.78]), shade: over(m(5), [.34,.38,.43]), power: m(6) * (1 - .74 * g), deep: m(7), exp: m(8) * (1 + .12 * g), cover: cloud < .06 ? .20 : mix(.27, .84, cloud), wisps: mix(.35, .2, cloud), haze: 2.6 / (clamp(vis, .5, 60) * 1000) };
+  uNight.value = smooth(3, -5, el); k.keep = !force; setSky(k, night ? az + PI : az); rainMat.uniforms.amt.value = rain;
+}
+const rainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, amt: { value: 0 }, w: { value: new THREE.Vector3() }, c: { value: new THREE.Vector3() } }, vertexShader: `attribute float e; uniform float t, amt; uniform vec3 w, c; varying float a; void main(){ vec3 v = vec3(w.x, -8.5, w.z), p = mod(position + v * t - c, vec3(16., 11., 16.)) - vec3(8., 5.5, 8.) + c; a = e * step(fract(position.x * 7.13), amt) * smoothstep(8., 5., length(p.xz - c.xz)); gl_Position = projectionMatrix * viewMatrix * vec4(p - v * .055 * e, 1.); }`, fragmentShader: 'varying float a; void main(){ gl_FragColor = vec4(.80, .85, .90, a * .55); }' });
+const rainMesh = (() => { const n = 1400, p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const q = [random() * 16, random() * 11, random() * 16]; p.set([...q, ...q], i * 6); e[i * 2] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, rainMat); m.frustumCulled = false; m.renderOrder = 8; m.visible = false; scene.add(m); return m; })();
+
+/* ───────── drawing textures by hand ───────── */
+function tex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.redraw = () => { x.clearRect(0, 0, w, h); draw(x, w, h); t.needsUpdate = true; }; return t;
+}
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: 0, ...o });
+const FONT = '"Instrument Sans","Helvetica Neue",Arial,sans-serif', PEN = 'Kalam,"Bradley Hand","Segoe Print",cursive';
+function emblem(x, cx, cy, r, col) { // half sun sitting on the horizon
+  x.save(); x.translate(cx, cy); x.fillStyle = x.strokeStyle = col; x.lineWidth = r * .16;
+  x.beginPath(); x.arc(0, 0, r * .6, PI, 0); x.fill();
+  x.beginPath(); x.moveTo(-r, r * .16); x.lineTo(r, r * .16); x.moveTo(-r * .62, r * .46); x.lineTo(r * .62, r * .46); x.moveTo(-r * .26, r * .76); x.lineTo(r * .26, r * .76); x.stroke(); x.restore();
+}
+
+{ // name board on the clubhouse
+  const t = tex(1024, 112, (x, w, h) => { x.fillStyle = '#f2f3f0'; x.fillRect(0, 0, w, h); x.fillStyle = '#16294f'; x.font = `600 70px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('HOBSONS BAY YACHT CLUB', w / 2, h / 2 + 4); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 2.4).rotateY(PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: .8 })); m.position.set(65.3, 4.0, 6); m.renderOrder = -5; land.add(m);
+}
+/* ───────── the boat: a Seaway 25 (x starboard, y up, z aft, metres, waterline at y = 0) ─────────
+   Published figures: LOA 7.87, LWL 6.45, beam 2.49, board down 1.52, I 8.12, J 2.70, P 8.60, E 3.18 */
+const boat = new THREE.Group(); boat.rotation.order = 'YXZ'; scene.add(boat);
+const fixed = new THREE.Group(); boat.add(fixed); // everything that never moves is merged into a few meshes below
+const add = (geo, mat, x = 0, y = 0, z = 0, parent = boat) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+const fix = (geo, mat, x, y, z) => add(geo, mat, x, y, z, fixed);
+const BOW = -3.95, STERN = 3.92, MAST = -1.15, BOOM_Y = 2.08, FOOT = 3.18, LUFFLEN = 8.60, HOUNDS = 9.05;
+const tz = z => clamp((z - BOW) / (STERN - BOW), 0, 1);
+const deckB = t => 1.245 * (t < .56 ? 1 - pow(1 - t / .56, 1.75) : 1 - .42 * ((t - .56) / .44) ** 2);
+const waterB = t => 1.03 * (t < .55 ? 1 - pow(1 - t / .55, 1.8) : 1 - .55 * ((t - .55) / .45) ** 2);
+const beam = z => deckB(tz(z)), gunY = z => .78 + .30 * pow(1 - tz(z), 2.2);
+const deckY = (x, z) => gunY(z) + .05 * (1 - min(1, (x / (beam(z) || .001)) ** 2));
+const CAB = { a: -2.45, b: .75 }, cabW = z => mix(.42, .90, pow(clamp((z - CAB.a) / (CAB.b - CAB.a), 0, 1), .8)), cabH = z => gunY(z) + .02 + smooth(CAB.a, -1.45, z) * .37 + .04 * clamp((z + 1.4) / 2.2, 0, 1);
+const cabY = (x, z) => cabH(z) + .06 * (1 - min(1, (x / (cabW(z) * .90)) ** 2)) * smooth(CAB.a, -1.6, z);
+const WELL = { a: CAB.b, b: 3.12, y: .33, foot: .36, seat: .61 }, coam = z => mix(.84, .68, (z - WELL.a) / (WELL.b - WELL.a));
+function patch(z0, z1, nz, nx, xa, xb, yf) {
+  const p = [], uv = [], id = [];
+  for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const z = mix(z0, z1, i / nz), x = mix(xa(z), xb(z), j / nx); p.push(x, yf(x, z), z); uv.push(j / nx, 1 - i / nz); }
+  for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const a = i * (nx + 1) + j, b = a + nx + 1; id.push(a, b, a + 1, b, b + 1, a + 1); }
+  return grid(p, id, uv);
+}
+function grid(p, id, uv) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(id); g.computeVertexNormals(); return g; }
+function loft(n, m, f) { const p = [], id = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { p.push(...f(i / n, j / m)); if (i < n && j < m) { const a = i * (m + 1) + j, b = a + m + 1; id.push(a, b, a + 1, b, b + 1, a + 1); } } return grid(p, id); }
+const two = { side: THREE.DoubleSide };
+const gel = std(0xe9ebea, { roughness: .32 }), gelIn = std(0xe1e4e3, { roughness: .42, ...two }), blackM = std(0x15181b, { roughness: .45 }), alu = std(0xc3c9ce, { roughness: .32, metalness: .75 }), steel = std(0xd5dade, { roughness: .2, metalness: .95 }),
+  white = std(0xf2f3f1, { roughness: .35 }), navy = std(0x1d3054, { roughness: .35, ...two }), smoke = std(0x10161c, { roughness: .08, metalness: .2, ...two }), teak = std(0x9a6536, { roughness: .55 }), redM = std(0xc92a22, { roughness: .6 }), blueM = std(0x1f4fb5, { roughness: .7 }), wire = std(0xaab1b7, { roughness: .35, metalness: .8 });
+const UP = V3(0, 1, 0), tA = V3(), tB = V3(), tC = V3();
+function stretch(m, a, b) { tC.subVectors(b, a); const l = tC.length(); m.position.copy(a); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(UP, tC.divideScalar(l)); return m; }
+const rod = (r, mat, a, b, n = 7) => stretch(fix(new THREE.CylinderGeometry(r, r, 1, n).translate(0, .5, 0), mat), a, b);
+const line = (r, c) => add(new THREE.CylinderGeometry(r, r, 1, 7).translate(0, .5, 0), c.isMaterial ? c : std(c, { roughness: .8 }));
+{
+  const W = z => beam(z), n = z => -beam(z), c = z => cabW(z), nc = z => -cabW(z), k = coam, nk = z => -coam(z);
+  // deck
+  fix(patch(BOW + .001, CAB.a, 26, 18, n, W, deckY), gel);
+  fix(patch(CAB.a, CAB.b, 26, 5, n, nc, deckY), gel); fix(patch(CAB.a, CAB.b, 26, 5, c, W, deckY), gel);
+  fix(patch(WELL.a, WELL.b, 18, 5, n, nk, deckY), gel); fix(patch(WELL.a, WELL.b, 18, 5, k, W, deckY), gel);
+  fix(patch(WELL.b, STERN, 8, 14, n, W, deckY), gel);
+  // cabin
+  fix(patch(CAB.a, CAB.b, 34, 16, z => -cabW(z) * .9, z => cabW(z) * .9, cabY), gel);
+  for (const s of [-1, 1]) {
+    const side = (z, q) => [s * mix(cabW(z) * .9, cabW(z), pow(q, .8)), mix(cabH(z), deckY(cabW(z), z), q), z];
+    fix(loft(34, 5, (i, q) => side(mix(CAB.a, CAB.b, i), q)), gelIn);
+    fix(loft(24, 2, (i, q) => { const z = mix(-1.18, .42, i), e = smooth(0, .14, i) * smooth(1, .93, i), p = side(z, mix(.5, mix(.17, .82, q), .25 + .75 * e)); p[0] += s * .006; return p; }), smoke);
+  }
+  // bulkhead at the front of the cockpit, washboards in the companionway
+  { const sh = new THREE.Shape(), z = CAB.b, w = cabW(z); sh.moveTo(-w, WELL.y); sh.lineTo(w, WELL.y); sh.lineTo(w, deckY(w, z)); for (let i = 0; i <= 14; i++) { const x = (1 - i / 7) * w * .9; sh.lineTo(x, cabY(x, z)); } sh.lineTo(-w, deckY(w, z)); fix(new THREE.ShapeGeometry(sh), gelIn, 0, 0, z); }
+  fix(new THREE.BoxGeometry(.60, .50, .02), smoke, 0, .97, CAB.b + .006); for (let i = 0; i < 2; i++) fix(new THREE.BoxGeometry(.57, .165, .022), teak, 0, .80 + i * .172, CAB.b + .02); for (const s of [-1, 1]) fix(new THREE.BoxGeometry(.035, .54, .035), white, s * .305, .97, CAB.b + .02);
+  // cockpit: sole, seats, coamings
+  fix(patch(WELL.a, WELL.b, 4, 4, () => -WELL.foot, () => WELL.foot, () => WELL.y), gelIn);
+  for (const s of [-1, 1]) { fix(loft(12, 1, (i, q) => { const z = mix(WELL.a, WELL.b, i); return [s * mix(WELL.foot, coam(z) - .05, q), WELL.seat, z]; }), gelIn); fix(loft(4, 1, (i, q) => [s * WELL.foot, mix(WELL.seat, WELL.y, q), mix(WELL.a, WELL.b, i)]), gelIn); fix(loft(12, 1, (i, q) => { const z = mix(WELL.a, WELL.b, i); return [s * (coam(z) - .05 * q), mix(deckY(coam(z), z) + .05, WELL.seat, q), z]; }), gelIn);
+    fix(loft(14, 6, (i, q) => { const z = mix(WELL.a, WELL.b, i), a = q * PI; return [s * (coam(z) + .06 - cos(a) * .06), deckY(coam(z), z) + .005 + sin(a) * .055, z]; }), gelIn); }
+  fix(loft(8, 1, (i, q) => { const x = mix(-coam(WELL.b), coam(WELL.b), i); return [x, mix(deckY(x, WELL.b), WELL.y, q), WELL.b]; }), gelIn);
+  // topsides
+  const skin = std(0xe6e9e9, { roughness: .22, ...two }), Z0 = q => mix(BOW, -3.05, min(1, q * 1.15)), Z1 = q => mix(STERN, 3.62, min(1, q));
+  const sec = (s, t, q) => { const z = mix(Z0(q), Z1(q), t), y = mix(gunY(mix(BOW, STERN, t)), -.02, q); return [s * mix(deckB(t), waterB(t), q * q * (3 - 2 * q) * .6 + q * .4), y, z]; };
+  for (const s of [-1, 1]) {
+    fix(loft(44, 8, (t, q) => sec(s, t, q)), skin);
+    fix(loft(44, 5, (t, q) => { const p = sec(s, t, 1), a = q * PI / 2; return [p[0] * pow(cos(a), .7), -.02 - .34 * sin(a) * sin(PI * clamp(t, .02, .98)), p[2]]; }), navy);
+    for (const [a, b] of [[.10, .165], [.19, .205], [.90, .97]]) fix(loft(44, 1, (t, q) => { const p = sec(s, t, mix(a, b, q)); p[0] += s * .004; return p; }), navy);
+  }
+  fix(loft(10, 6, (i, q) => { const a = sec(1, 1, q); return [(i * 2 - 1) * a[0], a[1], a[2]]; }), skin);
+  // toe rail
+  for (const s of [-1, 1]) { fix(loft(60, 1, (t, q) => { const z = mix(BOW + .02, STERN, t); return [s * (beam(z) - .012), gunY(z) + q * .045, z]; }), std(0xaeb5ba, { roughness: .4, metalness: .7, ...two })); const P = []; for (let i = 0; i <= 30; i++) { const z = mix(BOW, STERN, i / 30); P.push(V3(s * beam(z), gunY(z) - .012, z)); } fix(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 60, .020, 6), blackM); }
+}
+function decal(cx, cz, w, h, rot, t, o = {}) { // paper, lettering and grip that follow the surface they lie on
+  const g = new THREE.PlaneGeometry(w, h, 12, 12).rotateX(-PI / 2).rotateY(rot).translate(cx, 0, cz), p = g.attributes.position, on = o.on || deckY;
+  for (let i = 0; i < p.count; i++) p.setY(i, on(p.getX(i), p.getZ(i)) + (o.lift ?? .003));
+  g.computeVertexNormals();
+  const m = add(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: o.rough ?? .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 - (o.z || 0), polygonOffsetUnits: -2 })); m.castShadow = false; m.renderOrder = 1 + (o.z || 0); return m;
+}
+const nameTex = tex(1024, 256, (x, w, h) => { x.fillStyle = '#1b2733'; x.font = `600 200px ${FONT}`; x.textBaseline = 'middle'; x.letterSpacing = '14px'; x.fillText('OFFING', 10, h * .54); emblem(x, 905, 118, 92, '#1b2733'); });
+decal(-.50, -.16, 1.02, .255, PI / 2 + .05, nameTex, { on: cabY });
+const gripTex = tex(256, 512, (x, w, h) => { x.fillStyle = '#c3cacd'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 26); x.fill(); x.fillStyle = '#aeb6bb'; for (let i = 1; i < 22; i++) for (let j = 1; j < 43; j++) { x.beginPath(); x.arc(i * 11.6, j * 11.8, 2.6, 0, 7); x.fill(); } });
+for (const s of [-1, 1]) { for (const z of [1.14, 1.95, 2.72]) decal(s * .565, z, .34, z > 2.5 ? .62 : .74, 0, gripTex, { on: () => WELL.seat }); for (const z of [-1.65, -.80, .05]) decal(s * (cabW(z) + beam(z)) / 2, z, .20, .78, 0, gripTex); decal(s * .30, -3.02, .26, .62, -s * .32, gripTex); decal(s * .30, 3.52, .40, .5, 0, gripTex); }
+for (const z of [1.25, 2.45]) decal(0, z, .58, .98, 0, gripTex, { on: () => WELL.y });
+
+/* sliding hatch with the chart taped to it */
+const HATCH = cabY(0, .3) + .042; fix(new THREE.BoxGeometry(.66, .035, .98), white, 0, HATCH - .0175, .30); for (const s of [-1, 1]) fix(new THREE.BoxGeometry(.03, .045, 1.75), alu, s * .355, HATCH - .034, -.10);
+fix(new THREE.BoxGeometry(.52, .035, .025), teak, 0, HATCH + .016, .775);
+const compTex = tex(256, 256, x => instrument(x, 'Heading', String(Math.round(((st.psi / D) % 360 + 360) % 360) % 360).padStart(3, '0'), '°')), logTex = tex(256, 256, x => instrument(x, 'Speed', max(0, st.u / KN).toFixed(1), 'kn'));
+function instrument(x, a, b, c) { x.fillStyle = '#15191c'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#c4cfc0'; x.beginPath(); x.roundRect(22, 26, 212, 168, 12); x.fill(); x.fillStyle = '#1a2024'; x.textAlign = 'center'; x.font = `600 104px ${FONT}`; x.fillText(b, 128, 160); x.font = `500 30px ${FONT}`; x.fillText(a, 128, 64); x.fillStyle = '#9aa3a8'; x.fillText(c, 128, 234); }
+for (const [t, s] of [[logTex, -1], [compTex, 1]]) { fix(new THREE.BoxGeometry(.150, .150, .03), blackM, s * .58, 1.125, CAB.b + .015); const f = add(new THREE.PlaneGeometry(.136, .136), new THREE.MeshStandardMaterial({ map: t, roughness: .25 }), s * .58, 1.125, CAB.b + .0315); f.castShadow = false; }
+const chartTex = tex(900, 1200, (x, w, h) => {
+  if (!boot.ready) return;
+  x.fillStyle = '#e2dfd3'; x.beginPath(); x.moveTo(30, 28); x.lineTo(w - 34, 22); x.lineTo(w - 26, h - 32); x.lineTo(24, h - 24); x.fill();
+  x.textAlign = 'left'; [['Wind', windText()], ['Sea', seaText().replace(/ \(.*/, '')], ['Sky', (sky.temp !== null ? Math.round(sky.temp) + '°, ' : '') + skyWords()]].forEach(([a, b], i) => { const y = 100 + i * 62; x.fillStyle = '#6d7377'; x.font = `400 30px ${FONT}`; x.fillText(a, 66, y); x.fillStyle = '#1d2f73'; x.font = `400 46px ${PEN}`; x.fillText(b, 170, y + 3); x.strokeStyle = '#b3b0a6'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(166, y + 15); x.lineTo(720, y + 13); x.stroke(); });
+  emblem(x, 800, 84, 34, '#1b2733'); x.save(); x.translate(822, 320); x.rotate(-PI / 2); x.fillStyle = '#1b2733'; x.font = `600 46px ${FONT}`; x.fillText('OFFING', 0, 0); x.restore();
+  x.save(); x.translate(62, 340); drawBay(x, 776, 760, HOME.x, HOME.z, 760 / 76000, 1.9); x.restore(); x.strokeStyle = '#6d7377'; x.lineWidth = 3; x.strokeRect(62, 340, 776, 760);
+  x.strokeStyle = 'rgba(150,146,134,.5)'; x.lineWidth = 2; for (const y of [h / 3, h * 2 / 3]) { x.beginPath(); x.moveTo(28, y); x.lineTo(w - 30, y + 5); x.stroke(); } x.beginPath(); x.moveTo(w / 2, 24); x.lineTo(w / 2 - 6, h - 28); x.stroke();
+  x.fillStyle = '#1d2f73'; x.textAlign = 'left'; x.font = `400 34px ${PEN}`; x.fillText(latlon(), 68, 1148);
+  x.fillStyle = '#8d97a3e6'; for (const [a, b, r] of [[50, 42, -.65], [w - 50, 40, .65], [46, h - 46, .65], [w - 46, h - 50, -.65]]) { x.save(); x.translate(a, b); x.rotate(r); x.fillRect(-72, -28, 144, 56); x.restore(); }
+});
+const chartMesh = decal(-.02, .26, .60, .80, .06, chartTex, { rough: .85, on: () => HATCH });
+{
+  const pc = new THREE.Group(); pc.position.set(.215, HATCH + .010, .34); pc.rotation.set(0, -.22, 0); pc.scale.setScalar(1.15); boat.add(pc);
+  const cyl = (r, l, c, z, r2 = r) => add(new THREE.CylinderGeometry(r2, r, l, 6).rotateX(PI / 2), std(c, { roughness: .55 }), 0, 0, z, pc);
+  cyl(.0055, .26, 0xd6a32b, 0); cyl(.0058, .02, 0x9aa05a, -.14); cyl(.0055, .018, 0xd98b8b, -.158); cyl(.0008, .028, 0xe3c79b, .144, .0055); cyl(.0004, .008, 0x22262a, .158, .002);
+}
+{ // deck gear
+  const h = V3(); 
+  fix(new THREE.BoxGeometry(.56, .03, .56), alu, 0, deckY(0, -2.88) + .012, -2.88); fix(new THREE.BoxGeometry(.49, .012, .49), smoke, 0, deckY(0, -2.88) + .032, -2.88);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 2; i++) rod(.014, teak, V3(s * mix(.56, .625, i), cabY(.6, -.95 + i * .55) + .055, -.95 + i * .55), V3(s * mix(.56, .625, i + 1) , cabY(.6, -.40 + i * .55) + .055, -.40 + i * .55)); for (const z of [-.95, -.40, .15]) fix(new THREE.CylinderGeometry(.013, .02, .06, 8), teak, s * mix(.56, .625, (z + .95) / .55), cabY(.6, z) + .025, z);
+    // jib track and car, primary winch, halyard winch
+    fix(new THREE.BoxGeometry(.026, .014, .85), blackM, s * .47, cabY(.47, -.75) + .008, -.78); fix(new THREE.BoxGeometry(.045, .05, .075), blackM, s * .47, cabY(.47, -.55) + .035, -.55);
+    winch(s * (coam(1.35) + .13), deckY(1, 1.35) + .02, 1.35, 1); winch(s * .60, cabY(.60, .50), .50, .72);
+    // lifelines
+    const post = z => V3(s * (beam(z) - .05), gunY(z), z), tops = [-2.55, -1.05, .75, 2.55].map(z => { const a = post(z), b = a.clone().setY(a.y + .58); rod(.011, steel, a, b); return b; });
+    const pf = V3(s * .22, gunY(-3.62) + .58, -3.62), pr = V3(s * .52, gunY(3.8) + .56, 3.80);
+    [pf, ...tops, pr].reduce((a, b) => { rod(.0035, wire, a, b, 5); rod(.0030, wire, a.clone().setY(a.y - .28), b.clone().setY(b.y - .28), 5); return b; });
+    rod(.0125, steel, V3(s * (beam(-3.1) - .05), gunY(-3.1), -3.1), pf); rod(.0125, steel, V3(s * .07, gunY(-3.8), -3.80), V3(s * .12, gunY(-3.8) + .58, -3.88)); rod(.0125, steel, pf, V3(s * .12, gunY(-3.8) + .58, -3.88)); rod(.0125, steel, V3(s * (beam(3.0) - .05), gunY(3), 3.0), V3(s * (beam(3.05) - .06), gunY(3) + .56, 3.05)); rod(.0125, steel, V3(s * (beam(3.05) - .06), gunY(3) + .56, 3.05), pr); rod(.0125, steel, V3(s * .60, gunY(3.8), 3.82), pr);
+    fix(new THREE.BoxGeometry(.03, .05, .19), alu, s * .40, deckY(.4, 3.62) + .03, 3.62);
+    // standing rigging: single swept spreaders, caps, lowers
+    const chain = V3(s * 1.13, gunY(-.92) + .03, -.92), tip = V3(s * .74, 5.35, MAST + .30), root = V3(0, 5.28, MAST);
+    rod(.020, alu, root, tip); rod(.0042, wire, chain, tip, 5); rod(.0042, wire, tip, V3(0, HOUNDS, MAST), 5); rod(.0042, wire, V3(s * 1.12, gunY(-.8) + .03, -.80), root, 5);
+    for (const z of [-.92, -.80]) fix(new THREE.CylinderGeometry(.010, .010, .17, 8), steel, s * 1.125, gunY(z) + .11, z);
+  }
+  rod(.0125, steel, V3(-.12, gunY(-3.8) + .58, -3.88), V3(.12, gunY(-3.8) + .58, -3.88));
+  function winch(x, y, z, k) { fix(new THREE.CylinderGeometry(.052 * k, .062 * k, .05 * k, 20), blackM, x, y + .025 * k, z); fix(new THREE.CylinderGeometry(.040 * k, .048 * k, .07 * k, 20), steel, x, y + .085 * k, z); fix(new THREE.CylinderGeometry(.056 * k, .050 * k, .028 * k, 20), blackM, x, y + .133 * k, z); fix(new THREE.CylinderGeometry(.016 * k, .016 * k, .012 * k, 8), steel, x, y + .150 * k, z); }
+  rod(.0050, wire, V3(0, BOOM_Y + LUFFLEN + .02, MAST + .10), V3(0, gunY(3.88) + .04, 3.88), 5); // backstay
+  // halyards led aft to the clutches
+  const run = (x0, x1, c) => { const P = [[x0 * .25, MAST + .09, .05], [x0, -.72, .014], [x1, .02, .014], [x1, .43, .016]].map(([x, z, d]) => V3(x, cabY(x, z) + d, z)); for (let i = 0; i < 3; i++) rod(.0055, c, P[i], P[i + 1], 6); fix(new THREE.BoxGeometry(.032, .05, .11), blackM, x1, cabY(x1, .14) + .026, .14); };
+  run(.33, .42, redM); run(.37, .47, blueM); run(.41, .52, white); run(-.33, -.42 + .02, std(0x2b7a4b, { roughness: .7 }));
+}
+
+/* spars */
+const mastGrp = new THREE.Group(); mastGrp.position.set(0, 0, MAST); boat.add(mastGrp);
+{ const y0 = cabY(0, MAST), y1 = BOOM_Y + LUFFLEN + .06; fix(new THREE.CylinderGeometry(.040, .052, y1 - y0, 18).scale(.82, 1, 1.12), std(0xd3d7d9, { roughness: .38, metalness: .5 }), 0, (y0 + y1) / 2, MAST); fix(new THREE.CylinderGeometry(.075, .082, .03, 18), blackM, 0, y0 + .012, MAST); fix(new THREE.CylinderGeometry(.056, .056, .07, 16).scale(.9, 1, 1.15), blackM, 0, BOOM_Y - .045, MAST);
+  fix(new THREE.CylinderGeometry(.028, .032, .05, 14).rotateZ(PI / 2), steel, .065, y0 + .42, MAST); }
+const boomGrp = new THREE.Group(); boomGrp.position.y = BOOM_Y - .045; mastGrp.add(boomGrp);
+add(new THREE.CylinderGeometry(.036, .036, FOOT + .10, 16).scale(.80, 1, 1.25).rotateX(PI / 2), alu, 0, 0, FOOT / 2 + .10, boomGrp); add(new THREE.CylinderGeometry(.038, .038, .05, 16).scale(.85, 1, 1.25).rotateX(PI / 2), blackM, 0, 0, FOOT + .15, boomGrp);
+for (const [z, c] of [[1.0, redM], [1.9, blueM]]) add(new THREE.TorusGeometry(.043, .006, 6, 18), c, 0, 0, z, boomGrp);
+const vang = line(.0075, blackM), sheetA = line(.0065, 0xd8dadb), sheetB = line(.0065, 0xd8dadb), jSheet = [-1, 1].map(() => [0, 1].map(() => line(.0065, 0x2f7d57)));
+const BLOCK = V3(0, WELL.seat + .115, 2.02);
+{ // traveller across the cockpit
+  fix(new THREE.BoxGeometry(1.42, .035, .05), blackM, 0, WELL.seat + .022, 2.02); fix(new THREE.BoxGeometry(.11, .03, .075), redM, 0, WELL.seat + .052, 2.02);
+  fix(new THREE.CylinderGeometry(.040, .040, .024, 20).rotateZ(PI / 2), blackM, 0, BLOCK.y, 2.02); for (const s of [-1, 1]) fix(new THREE.CylinderGeometry(.030, .030, .004, 18).rotateZ(PI / 2), white, s * .014, BLOCK.y, 2.02);
+  const green = std(0x2f7d57, { roughness: .8 }); for (const s of [-1, 1]) { const a = V3(s * .47, cabY(.47, -.55) + .05, -.55), b = V3(s * .775, cabY(.775, .74) + .022, .74); rod(.0065, green, a, b); rod(.0065, green, b, V3(s * (coam(1.35) + .085), deckY(1, 1.35) + .10, 1.33)); }
+}
+{ // merge what never moves: a few draw calls instead of a couple of hundred
+  fixed.updateMatrixWorld(true); const by = new Map(); fixed.traverse(m => { if (!m.isMesh) return; const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld); (by.get(m.material) || by.set(m.material, []).get(m.material)).push(g); });
+  fixed.clear(); for (const [mat, L] of by) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const n = L.reduce((a, q) => a + q.attributes[k].array.length, 0), A = new Float32Array(n); let o = 0; for (const q of L) { A.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(A, 3)); } add(g, mat, 0, 0, 0, fixed); }
+}
+
+/* sail cloth */
+const cloth = t => new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .1, transparent: true, side: THREE.DoubleSide, roughness: .75, shadowSide: THREE.DoubleSide });
+const seamer = (x, px, py, W) => (f, a = .16) => { for (const d of [0, .03]) { x.strokeStyle = `rgba(70,80,92,${a})`; x.lineWidth = 1.6; x.setLineDash([7, 4]); x.beginPath(); for (let i = 0; i <= 30; i++) { const s = i / 30 * W; x[i ? 'lineTo' : 'moveTo'](px(s), py(f(s) + d)); } x.stroke(); } x.setLineDash([]); x.fillStyle = 'rgba(90,100,112,.10)'; x.beginPath(); for (let i = 0; i <= 30; i++) x.lineTo(px(i / 30 * W), py(f(i / 30 * W))); for (let i = 30; i >= 0; i--) x.lineTo(px(i / 30 * W), py(f(i / 30 * W) + .03)); x.fill(); };
+const weave = (x, w, h) => { x.fillStyle = 'rgb(224,227,228)'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(120,130,138,.05)'; for (let i = 0; i < w; i += 5) x.fillRect(i, 0, 1, h); for (let i = 0; i < h; i += 5) x.fillRect(0, i, w, 1); };
+const SW = 3.55, SH = LUFFLEN;
+const chord = h => FOOT * (1 - h * .96) + .36 * sin(PI * pow(h, .85)) * (1 - h * .3);
+const sailTex = tex(1024, 2480, (x, w, h) => {
+  const px = m => m / SW * w, py = m => h - m / SH * h; weave(x, w, h); const seam = seamer(x, px, py, SW);
+  for (let i = 0; i < 14; i++) { const y = .55 + i * .60; seam(s => y + .022 * s * s + s * .03); }
+  x.strokeStyle = 'rgba(70,80,92,.4)'; x.setLineDash([7, 5]); x.lineWidth = 1.6; x.fillStyle = 'rgba(150,154,152,.34)'; x.fillRect(0, 0, px(.12), h); x.beginPath(); x.moveTo(px(.115), 0); x.lineTo(px(.115), h); x.moveTo(0, py(.06)); x.lineTo(w, py(.06)); x.stroke();
+  for (const r of [.28, .52, .80]) { x.fillStyle = 'rgba(120,126,128,.13)'; x.beginPath(); x.arc(0, h, px(r), -PI / 2, 0); x.lineTo(0, h); x.fill(); x.beginPath(); x.arc(0, h, px(r), -PI / 2, 0); x.stroke(); x.beginPath(); x.arc(px(FOOT), h, px(r * .85), PI, PI * 1.62); x.stroke(); } x.setLineDash([]);
+  // two rows of reef points
+  for (const y of [1.35, 2.65]) for (let i = 0; i <= 5; i++) { const s = mix(.06, chord(y / SH) - .08, i / 5), e = i === 0 || i === 5; x.fillStyle = 'rgba(120,126,128,.22)'; x.beginPath(); x.arc(px(s), py(y), e ? 46 : 20, 0, 7); x.fill(); x.fillStyle = '#2a3036'; x.beginPath(); x.arc(px(s), py(y), e ? 10 : 5, 0, 7); x.fill(); }
+  for (const [y, l] of [[1.95, .80], [3.75, .85], [5.45, .75], [7.05, .55]]) { const c = chord(y / SH); x.save(); x.translate(px(c - l), py(y - .10)); x.rotate(-.14); x.fillStyle = 'rgba(70,78,86,.34)'; x.fillRect(0, -9, px(l + .06), 18); x.fillStyle = 'rgba(28,34,40,.75)'; x.fillRect(px(l - .07), -11, px(.09), 22); x.restore(); }
+  x.fillStyle = '#1a2742'; x.textAlign = 'center'; x.font = `600 128px ${FONT}`; x.letterSpacing = '8px';
+  const word = (cx, cy, a, flip) => { x.save(); x.translate(px(cx), py(cy)); x.rotate(a); if (flip) x.scale(-1, 1); x.fillText('AUS', 0, 0); x.fillText('317', 0, 122); x.restore(); };
+  word(.95, 5.05, -.08, 0); word(1.15, 4.12, -.07, 1); emblem(x, px(.72), py(5.85), 74, '#1a2742');
+  x.fillStyle = '#20262c'; x.beginPath(); x.arc(px(.10), py(.12), 13, 0, 7); x.fill(); x.strokeStyle = '#8d969c'; x.lineWidth = 7; x.stroke();
+});
+const sailMat = cloth(sailTex), NS = 20, NH = 32;
+const sheetGeo = c => { const g = patch(0, 1, NH, NS, () => 0, () => 1, () => 0), uv = g.attributes.uv; for (let i = 0; i <= NH; i++) for (let j = 0; j <= NS; j++) uv.setXY(i * (NS + 1) + j, j / NS * c(i / NH), i / NH); return g; };
+const sailGeo = sheetGeo(h => chord(h) / SW), sail = add(sailGeo, sailMat, 0, .055, .03, boomGrp); sail.frustumCulled = false; sail.renderOrder = 4;
+
+/* jib: hanks to the forestay, clew sheeted to a car each side */
+const JW = 2.90, JFOOT = 2.66, JT = V3(0, gunY(-3.8) + .16, -3.80), JH = V3(0, 8.62, MAST - .20), CLEW_UP = .50, JLEN = JT.distanceTo(JH);
+{ const a = V3(0, gunY(-3.86) + .02, -3.86), m = line(.0055, wire); stretch(m, a, V3(0, HOUNDS, MAST - .04)); add(new THREE.CylinderGeometry(.055, .065, .09, 16), blackM, 0, JT.y - .07, JT.z - .01); }
+const jibTex = tex(1024, 2300, (x, w, h) => {
+  const px = m => m / JW * w, py = m => h - m / JLEN * h; weave(x, w, h); const seam = seamer(x, px, py, JW); for (let i = 0; i < 13; i++) { const y = .30 + i * .60; seam(s => y + .20 * s - .012 * s * s); }
+  const edge = v => JFOOT * (1 - v / JLEN); // sun strip up the leech and along the foot, so it shows when furled
+  x.fillStyle = '#233a63'; x.beginPath(); x.moveTo(px(edge(0) + .4), h); x.lineTo(px(edge(JLEN) + .1), 0); x.lineTo(px(-.1), 0); x.lineTo(px(edge(0) - .34), h); x.fill(); x.fillRect(0, py(.26), w, h);
+  x.strokeStyle = 'rgba(240,242,240,.55)'; x.setLineDash([8, 5]); x.lineWidth = 2; x.beginPath(); x.moveTo(0, py(.245)); x.lineTo(px(edge(.245) - .30), py(.245)); x.lineTo(px(-.05), py(JLEN * .97)); x.stroke();
+  x.strokeStyle = 'rgba(70,80,92,.4)'; for (const r of [.50, .78]) { x.fillStyle = 'rgba(120,126,128,.13)'; x.beginPath(); x.arc(0, py(.26), px(r), -PI / 2, 0); x.lineTo(0, py(.26)); x.fill(); x.beginPath(); x.arc(0, py(.26), px(r), -PI / 2, 0); x.stroke(); }
+  const wd = () => { x.beginPath(); x.moveTo(px(.70), py(1.42)); x.lineTo(px(1.42), py(1.52)); x.lineTo(px(1.56), py(.76)); x.lineTo(px(.76), py(.66)); x.closePath(); };
+  x.setLineDash([]); wd(); x.fillStyle = x.strokeStyle = 'rgb(160,162,156)'; x.lineWidth = 30; x.stroke(); x.save(); wd(); x.clip(); x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(196,212,222,.26)'; x.fillRect(0, 0, w, h); x.restore(); x.strokeStyle = 'rgba(60,66,70,.65)'; x.lineWidth = 2; x.setLineDash([8, 5]); wd(); x.stroke(); x.setLineDash([]);
+  emblem(x, px(.62), py(3.2), 80, '#1a2742');
+});
+const jibMat = cloth(jibTex), jibGeo = sheetGeo(h => JFOOT * (1 - h * .985) / JW), jib = add(jibGeo, jibMat); jib.frustumCulled = false; jib.renderOrder = 3;
+const roll = line(1, navy); stretch(roll, JT, JH);
+
+/* ribbons: telltales, leech streamers, wool on the shrouds */
+function ribbon(color, n = 7, o = {}) {
+  const g = new THREE.BufferGeometry(), p = new Float32Array((n + 1) * 6), id = []; for (let i = 0; i < n; i++) id.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(id);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, ...o })); m.frustumCulled = false; m.n = n; return m;
+}
+const RED = 0xb5141c, GREEN = 0x127a3c;
+const tells = [];
+for (const [j, L] of [[0, [[.10, .095], [.10, .21]]], [1, [[.075, .20], [.075, .36], [.075, .54]]]]) for (const [s, h] of L) for (const side of [-1, 1]) { const m = ribbon(side < 0 ? RED : GREEN); m.renderOrder = 6; (j ? jib : sail).add(m); tells.push({ m, j, s, h, side, f: 1 }); }
+const leech = [.235, .443, .640, .826].map(h => { const m = ribbon(0xc01820, 8); m.renderOrder = 6; sail.add(m); return { m, h, f: 1 }; });
+const wool = [-1, 1].map(s => { const m = ribbon(0xc01820, 10); boat.add(m); return { m, p: V3(s * (1.13 - .39 * .34), mix(gunY(-.92), 5.35, .34), mix(-.92, MAST + .30, .34)) }; });
+const vane = new THREE.Group(); vane.position.y = BOOM_Y + LUFFLEN + .26; vane.scale.setScalar(1.5); mastGrp.add(vane);
+{ const r = new THREE.MeshBasicMaterial({ color: 0xb5141c, side: THREE.DoubleSide }); add(new THREE.CylinderGeometry(.005, .005, .5, 5).rotateX(PI / 2), blackM, 0, 0, 0, vane); add(new THREE.ConeGeometry(.022, .09, 8).rotateX(-PI / 2), r, 0, 0, -.28, vane); add(new THREE.PlaneGeometry(.13, .075).rotateY(PI / 2), r, 0, 0, .21, vane); add(new THREE.CylinderGeometry(.005, .005, .14, 5), blackM, 0, -.07, 0, vane); }
+
+/* transom-hung rudder and timber tiller */
+const helm3d = new THREE.Group(); helm3d.position.set(0, gunY(3.9) + .12, 3.98); boat.add(helm3d);
+add(new THREE.BoxGeometry(.04, 1.55, .34), white, 0, -.68, .14, helm3d); add(new THREE.BoxGeometry(.07, .20, .22), blackM, 0, .02, .06, helm3d);
+add(new THREE.CylinderGeometry(.017, .026, 1.42, 12).rotateX(PI / 2), teak, 0, .12, -.66, helm3d).rotation.x = .05;
+
+/* spray */
+const SPN = 160, spP = new Float32Array(SPN * 3).fill(-99), spV = [], spL = new Float32Array(SPN); for (let i = 0; i < SPN; i++) spV.push(V3());
+const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spP, 3));
+const spray = new THREE.Points(spGeo, new THREE.PointsMaterial({ color: 0xffffff, size: .05, map: tex(32, 32, x => { const g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#ffffffb0'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }), transparent: true, opacity: .75, depthWrite: false })); spray.frustumCulled = false; scene.add(spray); let spI = 0, spAcc = 0;
+
+/* ───────── things afloat ───────── */
+function recentre() { // keep scene numbers small on a sixty-kilometre bay
+  const sx = Math.round(st.x / WAKE) * WAKE, sz = Math.round(st.z / WAKE) * WAKE; if (abs(sx) < 1500 && abs(sz) < 1500) return; const c = cos(wx.dir), n = sin(wx.dir);
+  org.x += sx; org.z += sz; st.x -= sx; st.z -= sz; waveU.forEach((w, i) => wavePh[i] = (wavePh[i] - w.x * sx - w.y * sz) % (2 * PI)); gustOff.x -= c * sx + n * sz; gustOff.y -= -n * sx + c * sz;
+  for (const o of others) { o.x -= sx; o.z -= sz; } for (const g of gulls) { g.cx -= sx; g.cz -= sz; } for (const m of [race.c, ...race.marks]) { m[0] -= sx; m[1] -= sz; } for (const m of [...marks3d, ...pins3d]) { m.position.x -= sx; m.position.z -= sz; } for (let i = 0; i < SPN; i++) { spP[i * 3] -= sx; spP[i * 3 + 2] -= sz; } cellKey = '';
+}
+function moveTo(x, z) { st.x = x - org.x; st.z = z - org.z; recentre(); cellKey = ''; for (const o of others) o.live = 0; for (const g of gulls) g.cx = 1e9; st.good = null; track.length = 0; updateWaves(0, true); renderer.setRenderTarget(wakeRT); renderer.clear(); renderer.setRenderTarget(null); }
+function merge(parts) { // [geometry, colour]
+  const P = [], N = [], C = []; for (const [g0, c] of parts) { const g = g0.index ? g0.toNonIndexed() : g0; g.computeVertexNormals(); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); const k = new THREE.Color(c); for (let i = 0; i < g.attributes.position.count; i++) C.push(k.r, k.g, k.b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+}
+const cyl = (a, b, h, y, n = 14) => new THREE.CylinderGeometry(a, b, h, n).translate(0, y, 0);
+function hullGeo(L, B, H) { // simple far-off hull, bow to -z
+  const g = new THREE.BufferGeometry(), p = [], n = 12; const w = t => B / 2 * pow(max(0, 1 - pow(1 - t, 2.2)), .8); const v = (s, t, k) => [s * w(t) * (k ? .8 : 1), k ? -.3 : H * (1 + .3 * (1 - t)), (t - .5) * L];
+  for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; for (const s of [-1, 1]) p.push(...v(s, a, 0), ...v(s, a, 1), ...v(s, b, 0), ...v(s, b, 0), ...v(s, a, 1), ...v(s, b, 1)); p.push(...v(-1, a, 0), ...v(-1, b, 0), ...v(1, a, 0), ...v(1, a, 0), ...v(-1, b, 0), ...v(1, b, 0)); }
+  p.push(...v(-1, 1, 0), ...v(-1, 1, 1), ...v(1, 1, 0), ...v(1, 1, 0), ...v(-1, 1, 1), ...v(1, 1, 1)); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g;
+}
+const buoyGeo = (c, cone) => merge([[cyl(.62, .70, 1.0, .35), c], [cone ? new THREE.ConeGeometry(.40, .9, 14).translate(0, 1.9, 0) : cyl(.32, .32, .7, 1.8), c], [cyl(.05, .05, 1.2, 1.2, 6), 0x3b4248], [cyl(.71, .71, .16, .1), 0xeceeea]]);
+const yachtGeo = merge([[hullGeo(8.5, 2.8, .95), 0xf1f2ef], [new THREE.BoxGeometry(1.5, .5, 2.8).translate(0, 1.25, -.4), 0xe8ebeb], [new THREE.BoxGeometry(1.52, .18, 2.3).translate(0, 1.3, -.4), 0x2a3843], [cyl(.06, .07, 10, 6, 8).translate(0, 0, -.9), 0xb9c0c5], [new THREE.CylinderGeometry(.14, .14, 3.6, 8).rotateX(PI / 2).translate(0, 2.1, 1), 0x24407a], [new THREE.BoxGeometry(2.3, .06, 2).translate(0, .98, 2.6), 0xb58a5c]]);
+const floatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide });
+const kinds = [[buoyGeo(0xb8252a, 0), .7], [buoyGeo(0x1c7d48, 1), .7], [yachtGeo, 2.6], [merge([[new THREE.SphereGeometry(.42, 14, 10).translate(0, .12, 0), 0xe9ebe6], [cyl(.43, .43, .1, .12), 0x2a62b0]]), .4]]
+  .map(([g, r]) => { const m = new THREE.InstancedMesh(g, floatMat, 110); m.frustumCulled = false; m.count = 0; scene.add(m); return { m, r, list: [] }; });
+const CELL = 150; let cellKey = '';
+function scatter() { // moorings and anchored yachts lie close in, the open bay is left empty
+  const wX = org.x + st.x, wZ = org.z + st.z, ci = floor(wX / CELL), cj = floor(wZ / CELL), key = ci + ',' + cj; if (key !== cellKey) { cellKey = key; kinds.forEach(k => k.list.length = 0);
+    for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const a = ci + i, b = cj + j, r = hash(a, b, 1); if (r > .5) continue; const x = (a + .15 + hash(a, b, 2) * .7) * CELL, z = (b + .15 + hash(a, b, 3) * .7) * CELL, d = shore(x, z, 700).d; if (d < 110 || d > 640 || hypot(x - START.x, z - START.z) < 190 || (abs(x) < 300 && abs(z) < 170) || !afloat(x, z)) continue; kinds[r < .26 ? 2 : 3].list.push([x - org.x, z - org.z, hash(a, b, 4) * 6]); }
+    if (hypot(wX - 180, wZ) < 1600) for (const [x, z, a] of BERTHS) kinds[2].list.push([x - org.x, z - org.z, a, 1]); }
+  for (const [k, { m, r, list }] of kinds.entries()) { let n = 0; for (const [x, z, a, tied] of list) { if (n >= 110) break; bob(x, z, tied ? a : k === 2 ? wx.dir + sin(seaTime * .05 + a) * .3 : a, m, n++, r > 1 ? .5 : 1); } m.count = n; m.instanceMatrix.needsUpdate = true; }
+}
+const BERTHS = []; for (const z of [-34, 12, 58]) for (let i = 0; i < 10; i++) for (const s of [-1, 1]) if (hash(i, z, s + 4) < .74) BERTHS.push([118 + i * 13.2 + hash(i, z, s) * 2, z + s * 6.4, (s > 0 ? 0 : PI) + (hash(z, i, s) < .3 ? PI : 0)]);
+const mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), eB = new THREE.Euler(0, 0, 0, 'YXZ'), one = V3(1, 1, 1);
+function bob(x, z, a, m, i, tilt = 1) { const h = seaHeight(x, z), dx = seaHeight(x + 1, z) - h, dz = seaHeight(x, z + 1) - h; eB.set(dz * tilt + sin(seaTime * 1.1 + a) * .04 * tilt, -a, -dx * tilt + cos(seaTime * .9 + a) * .04 * tilt); mB.compose(tA.set(x, h * (tilt < 1 ? .5 : 1), z), qB.setFromEuler(eB), one); m.setMatrixAt(i, mB); }
+
+// other boats out for a sail
+const others = []; {
+  const tri = (a, b, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); return g; };
+  const hull = merge([[hullGeo(6.5, 2.2, .75), 0xf1f2ef], [new THREE.BoxGeometry(1.1, .35, 1.8).translate(0, .95, -.5), 0xdfe4e6], [cyl(.05, .06, 8.6, 4.9, 8).translate(0, 0, -.7), 0xb9c0c5]]);
+  const rig = merge([[tri([0, 1.7, 0], [.0, 1.7, 3], [0, 9, .1]), 0xf6f5ef], [tri([.25, 4.5, 1.6], [0, 1.7, 3], [0, 9, .1]), 0xf6f5ef]]), jib = merge([[tri([0, 1.0, -2.4], [.5, 1.3, .1], [0, 7.4, 0]), 0xf6f5ef]]);
+  for (let i = 0; i < 5; i++) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(new THREE.Mesh(hull, floatMat)); const r = new THREE.Mesh(rig, floatMat); r.position.z = -.7; const j = new THREE.Mesh(jib, floatMat); j.position.z = -.7; g.add(r, j); scene.add(g); others.push({ g, r, j, x: 0, z: 0, psi: 0, t: 0, live: 0 }); }
+}
+function sailOthers(dt) {
+  for (const [i, o] of others.entries()) {
+    if (!o.live || hypot(o.x - st.x, o.z - st.z) > 750) { const a = o.live ? st.psi + (random() - .5) * 2.4 : st.psi + (i - 2) * .62 + .2, d = o.live ? 520 + random() * 200 : 130 + i * 85; for (let q = 0; q < 9; q++) { const b = a + q * .7; o.x = st.x + sin(b) * d; o.z = st.z - cos(b) * d; if (afloat(o.x + org.x, o.z + org.z) && shore(o.x + org.x, o.z + org.z, 200).d > 160) break; } o.live = 1; o.t = 0; }
+    if ((o.look = (o.look || 0) - dt) < 0) { o.look = 2; const n = shore(o.x + org.x, o.z + org.z, 200); if (n.d < 150) { const a = atan2(o.x + org.x - n.x, -(o.z + org.z - n.z)), b = wrap(a - wx.dir); o.goal = wx.dir + sign(b) * max(.85, abs(b)); o.t = 25; } }
+    if ((o.t -= dt) < 0) { o.t = 40 + random() * 50; o.goal = wx.dir + (random() < .5 ? -1 : 1) * (.85 + random() * 1.3); if (o.psi === 0) o.psi = o.goal; }
+    o.psi += clamp(wrap(o.goal - o.psi), -.25 * dt, .25 * dt); const b = wrap(wx.dir - o.psi), v = (.5 + wx.kn * .14) * smooth(.4, .9, abs(b));
+    o.x += sin(o.psi) * v * dt; o.z -= cos(o.psi) * v * dt; const h = seaHeight(o.x, o.z);
+    o.g.position.set(o.x, h * .6, o.z); o.g.rotation.set(sin(seaTime * 1.3 + i) * .02, -o.psi, sign(b) * .012 * wx.kn * (1 - abs(b) / 4)); o.r.rotation.y = o.j.rotation.y = -sign(b) * clamp(abs(b) - .4, .08, 1.3);
+  }
+}
+// gulls
+const gulls = []; { const wing = s => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.10, s * .34, .05, -.14, 0, 0, .10, s * .34, .05, -.14, s * .72, 0, .06, 0, 0, .10], 3)); g.computeVertexNormals(); return g; }; const mW = std(0xf4f5f4, { side: THREE.DoubleSide, roughness: .9 });
+  for (let i = 0; i < 5; i++) { const g = new THREE.Group(), l = new THREE.Mesh(wing(-1), mW), r = new THREE.Mesh(wing(1), mW), b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6).scale(1, .9, 2.6), mW); g.add(l, r, b); scene.add(g); gulls.push({ g, l, r, a: i * 1.3, R: 16 + i * 9, h: 9 + i * 2.6, cx: 0, cz: 0 }); } }
+
+/* ───────── course ───────── */
+const mkMat = c => std(c, { roughness: .45 });
+const markGeo = new THREE.CylinderGeometry(.62, .72, 1.5, 20).translate(0, .55, 0), lineGeo = new THREE.CylinderGeometry(.36, .42, 1.1, 16).translate(0, .4, 0);
+const marks3d = [0, 1].map(() => { const m = new THREE.Mesh(markGeo, mkMat(0xe2551f)); m.visible = false; scene.add(m); return m; });
+const pins3d = [0, 1].map(() => { const m = new THREE.Mesh(lineGeo, mkMat(0xe8b21a)); m.visible = false; scene.add(m); return m; });
+const race = { on: false, leg: 0, t: 0, marks: [], c: [0, 0], up: [0, 0], last: 0, done: false };
+function setCourse() {
+  if (opt.course !== 'free') moveTo(RACE.x, RACE.z);
+  race.on = opt.course !== 'free'; race.leg = 0; race.t = 0; race.done = false;
+  const u = [sin(wx.dir), -cos(wx.dir)], r = [cos(wx.dir), sin(wx.dir)], at = (a, b) => [st.x + u[0] * a + r[0] * b, st.z + u[1] * a + r[1] * b];
+  race.up = u; race.right = r; race.c = at(38, 0); race.marks = opt.course === 'out' ? [at(188, 0)] : opt.course === 'tri' ? [at(178, 0), at(98, -110)] : [];
+  marks3d.forEach((m, i) => { m.visible = race.on && !!race.marks[i]; if (m.visible) m.position.set(race.marks[i][0], 0, race.marks[i][1]); });
+  pins3d.forEach((m, i) => { m.visible = race.on; const p = at(38, i ? 13 : -13); m.position.set(p[0], 0, p[1]); });
+  race.last = -38; chartTex.redraw();
+}
+function runRace(dt) {
+  if (!race.on) return null;
+  for (const m of [...marks3d, ...pins3d]) if (m.visible) { m.position.y = seaHeight(m.position.x, m.position.z); m.rotation.x = sin(seaTime * 1.2 + m.position.x) * .07; m.rotation.z = cos(seaTime + m.position.z) * .07; }
+  const dx = st.x - race.c[0], dz = st.z - race.c[1], a = dx * race.up[0] + dz * race.up[1], b = dx * race.right[0] + dz * race.right[1], crossed = sign(a) !== sign(race.last) && abs(b) < 13; const wasBelow = race.last < 0; race.last = a;
+  const n = race.marks.length;
+  if (race.leg === 0) { if (crossed && wasBelow) { race.leg = 1; say('Away! Round the orange mark.', 4); thunk(.5, 520); } return race.c; }
+  if (race.leg > n + 1) return null;
+  race.t += dt;
+  if (race.leg <= n) { const m = race.marks[race.leg - 1]; if (hypot(st.x - m[0], st.z - m[1]) < 15) { race.leg++; thunk(.5, 520); say(race.leg <= n ? 'Rounded. On to mark 2.' : 'Rounded. Now home to the yellow line.', 4); } return m; }
+  if (crossed) { race.leg = n + 2; const k = 's25' + opt.course + wx.kn, best = opt.best[k]; const rec = !best || race.t < best; if (rec) opt.best[k] = Math.round(race.t * 10) / 10; save(); thunk(.6, 660); say(`Finished in ${clock(race.t)}${rec ? '. Your best in this wind' : `. Best is ${clock(best)}`}. Sail on, or open the chart to go again.`, 9); return null; }
+  return race.c;
+}
+const clock = t => `${floor(t / 60)}:${String(floor(t % 60)).padStart(2, '0')}`;
+
+/* ───────── sailing physics ───────── */
+const boomMax = () => mix(80, 4, pow(st.sheet, .8)) * D, jibMax = () => mix(64, 10, pow(st.jsheet, .8)) * D; // 1 is hard in
+const sheetFor = (deg, a, b) => pow(clamp((a - deg) / (a - b), 0, 1), 1 / .8);
+function newSail(first) { // off on a reach, on whichever tack points more nearly out into the bay
+  if (first) { st.x = START.x - org.x; st.z = START.z - org.z; }
+  const out = first ? 118 * D : st.psi, a = wx.dir + 68 * D, b = wx.dir - 68 * D, c = wx.dir + 115 * D, d = wx.dir - 115 * D, X = org.x + st.x, Z = org.z + st.z, room = p => min(5000, ...[-.16, 0, .16].map(o => openWater(X, Z, p + o))) - 350 * abs(wrap(p - out)); st.psi = [a, b, c, d].sort((p, q) => room(q) - room(p))[0]; const s = wrap(st.psi - wx.dir) > 0 ? 1 : -1;
+  Object.assign(st, { u: 2.0, v: 0, r: 0, heel: 0, heelV: 0, sheet: .60, jsheet: .55, boom: s * .5, boomV: 0, jib: s * .5, jibV: 0, twd: wx.dir, tws: wx.kn * KN });
+}
+newSail(true);
+// lift, drag and how stalled a sail is at an angle of attack in degrees
+function foil(deg) { const stall = smooth(24, 38, deg), cl = (deg < 21 ? 1.5 * sin(deg / 21 * PI / 2) : 1.5 * cos(clamp((deg - 21) / 69, 0, 1) * PI / 2) * (1 - .18 * stall)) * smooth(1.5, 7, deg); return [cl, .06 + 1.25 * sin(min(deg, 90) * D) ** 2 + .065 * cl * cl, stall]; }
+// wave-making drag as a share of weight, by Froude number: gentle, then a wall at hull speed (6.2 kn), then she can plane
+const FN = [[0, 0], [.2, .0012], [.3, .0055], [.35, .013], [.4, .034], [.45, .054], [.5, .066], [.6, .080], [.8, .100], [1.2, .150], [3, .4]];
+function waveDrag(f) { for (let i = 1; i < FN.length; i++) if (f < FN[i][0]) { const [a, p] = FN[i - 1], [b, q] = FN[i]; return mix(p, q, (f - a) / (b - a)); } return .4; }
+const MASS = 1550, MAIN = 13.7, JIB = 10.9; // 1,270 kg boat, two crew and gear; sail areas in square metres
+function swing(ang, vel, b, lim, va, dt, gybe) { // a sail blows to leeward until its sheet stops it
+  let goal = -b; if (gybe && abs(b) > 166 * D && sign(ang) === sign(b) && abs(ang) > 15 * D) goal = sign(ang) * PI; // running by the lee
+  vel += ((clamp(goal, -lim, lim) - ang) * (4 + va * 1.8) - vel * 3.4) * dt; ang += vel * dt; let hit = 0;
+  if (abs(ang) > lim) { ang = clamp(ang, -lim, lim); if (sign(vel) === sign(ang)) { hit = abs(vel); vel *= -.12; } } return [ang, vel, hit];
+}
+function step(dt) {
+  const t = seaTime, g = gustAt(st.x, st.z);
+  st.tws = wx.kn * KN * (mix(.88, wx.gust / wx.kn, g));
+  st.twd = wx.dir + wx.shift * D * (sin(t / 23) * .6 + sin(t / 9.7 + 1) * .3 + (wx.gusty ? (g - .4) * .4 : 0));
+  const fx = sin(st.psi), fz = -cos(st.psi), rx = cos(st.psi), rz = sin(st.psi);
+  const vx = fx * st.u + rx * st.v, vz = fz * st.u + rz * st.v;
+  const ax = -sin(st.twd) * st.tws - vx, az = cos(st.twd) * st.tws - vz;
+  const af = ax * fx + az * fz, ar = ax * rx + az * rz, va = hypot(af, ar), b = atan2(-ar, -af), ab = abs(b) / D;
+  st.aw = va; st.beta = b;
+  st.furl += clamp((opt.jib ? 0 : 1) - st.furl, -dt * .35, dt * .35); const set = 1 - st.furl;
+  // crew on the sheets
+  if (opt.trim === 'crew') st.sheet += clamp(sheetFor(clamp(ab - mix(19, 24, smooth(46, 115, ab)), 4, 80), 80, 4) - st.sheet, -.4 * dt, .4 * dt);
+  if (opt.trim !== 'both') st.jsheet += clamp(sheetFor(clamp(ab - mix(16, 22, smooth(46, 115, ab)), 10, 64), 64, 10) - st.jsheet, -.45 * dt, .45 * dt);
+  let hit; [st.boom, st.boomV, hit] = swing(st.boom, st.boomV, b, boomMax(), va, dt, true);
+  if (hit > .9 && !st.slam) { st.slam = min(1, hit / 3.5); thunk(st.slam, 74); st.heelV += sign(st.boom) * st.slam * .28; }
+  [st.jib, st.jibV, hit] = swing(st.jib, st.jibV, b, jibMax(), va, dt, false); if (hit > 1.2 && set > .5) thunk(.18, 150);
+  st.slam = max(0, st.slam - dt * 1.4);
+  // the jib works in clean air ahead of the main, bends the main's wind a little, and is blanketed by it on a run
+  const qA = .5 * 1.22 * va * va * cos(st.heel) ** 1.5, sb = sin(b), cb = cos(b);
+  const force = (area, al) => { const deg = abs(al) / D, [cl, cd, stall] = foil(deg), sg = sign(al) || 1; return [qA * area * (cl * sb * sg - cd * cb), qA * area * (-cl * cb * sg - cd * sb), deg, stall]; };
+  const al = wrap(b + st.boom) - sign(b) * 3 * D * set * (1 - st.jflog) * smooth(120, 60, ab), aj = wrap(b + st.jib);
+  const M = force(MAIN, al), J = force(JIB * set * mix(1, .30, smooth(145, 168, ab)), aj);
+  st.alpha = al; st.jalpha = aj; st.stall = M[3]; const e6 = min(1, dt * 6);
+  st.flog += (1 - smooth(2.5, 9, M[2]) - st.flog) * e6; st.jflog += (max(1 - smooth(2.5, 9, J[2]), .7 * smooth(150, 168, ab)) - st.jflog) * e6;
+  const Ff = M[0] + J[0], Fr = M[1] + J[1] - 2.2 * va * va * sb;
+  // hull and foils
+  const au = abs(st.u), hull = 26 * au * au + 12 * au + MASS * 9.81 * waveDrag(au / 7.95), drag = sign(st.u) * (hull * (1 + .55 * st.heel ** 2) + 55 * st.rud ** 2 * au * au);
+  st.u += (Ff - 1.6 * va * va * cb - drag) / (MASS * 1.08) * dt;
+  st.v += (Fr - (1550 * au + 520) * st.v) / 2600 * dt;
+  // steering, with the balance of the two sails: main alone turns her up, jib alone turns her away
+  st.rud += clamp(st.helm - st.rud, -2.6 * dt, 2.6 * dt);
+  const balance = sign(b) * clamp((abs(M[1]) * .55 - abs(J[1]) * .80) / 9000 + max(0, abs(st.heel) - .22) * .16, -.05, .10) * min(1, au);
+  const way = clamp(au * .125 + .085, 0, .55), turn = st.rud * way + balance;
+  st.r += (turn - st.r) * min(1, dt * 2.2); st.psi += st.r * dt;
+  // heel: ballast and two people on the rail
+  const mom = Fr * 5.1, stiff = MASS * 9.81 * 1.02, crew = 1500 * Math.tanh(mom / 1500 * .8), aim = .82 * Math.tanh((mom - crew) / stiff / .82);
+  st.heelV += ((aim - st.heel) * 5.5 - st.heelV * 3.1) * dt; st.heel += st.heelV * dt;
+  st.x += (vx + sin(wx.curDir) * wx.cur * KN) * dt; st.z += (vz - cos(wx.curDir) * wx.cur * KN) * dt;
+  st.dist += hypot(st.u, st.v) * dt; st.top = max(st.top, st.u / KN);
+  // ride the waves
+  const p = d => seaHeight(st.x + fx * d, st.z + fz * d), q = d => seaHeight(st.x + rx * d, st.z + rz * d), hb = p(2.6), hs = p(-2.6), hl = q(-1), hr = q(1), e = min(1, dt * 4.2);
+  st.y += ((hb + hs + hl + hr) / 4 - st.y) * e; st.pitch += (atan2(hb - hs, 5.2) * .95 + clamp(st.u - 3.2, 0, 2) * .012 - st.pitch) * e; st.roll += (atan2(hl - hr, 2) * .5 - st.roll) * e;
+  // the shore, the piers and the heads
+  { const X = org.x + st.x, Z = org.z + st.z, n = shore(X, Z, 60), wet = n.d > 55 ? true : afloat(X, Z); if (n.d > 16 && wet) { st.good = [X, Z]; } else if (st.good) { st.x = st.good[0] - org.x + (st.good[0] - n.x) / (n.d || 1) * .02; st.z = st.good[1] - org.z + (st.good[1] - n.z) / (n.d || 1) * .02; if (bumped <= 0) { thunk(.5, 60); bumped = 3; say('You’re touching bottom. Turn away from the shore.', 4); } st.u *= .90; }
+    if ((st.far = (st.far || 0) - dt) < 0) { st.far = 1; if (!afloat(X, Z) && n.d > 55) { const b = st.back || [START.x, START.z]; st.x = b[0] - org.x; st.z = b[1] - org.z; say('That’s the Rip. The game stops at the heads, so come about.', 6); st.psi += PI; } else st.back = [X - sin(st.psi) * 40, Z + cos(st.psi) * 40]; }
+    for (const [a, b, c, d, r] of solids) { if (abs(a - X) > 1200 || abs(b - Z) > 1200) continue; const ux = c - a, uz = d - b, t = clamp(((X - a) * ux + (Z - b) * uz) / (ux * ux + uz * uz || 1), 0, 1); bump(a + ux * t - org.x, b + uz * t - org.z, r); } }
+  // fend off
+  for (const k of kinds) for (const [x, z] of k.list) bump(x, z, k.r); for (const o of others) bump(o.x, o.z, 2.2); for (const m of [...marks3d, ...pins3d]) if (m.visible) bump(m.position.x, m.position.z, .4);
+}
+let bumped = 0;
+function bump(x, z, r) { const dx = st.x - x, dz = st.z - z, d = hypot(dx, dz), R = r + 1.7; if (d < R && d > .01) { st.x = x + dx / d * R; st.z = z + dz / d * R; if (bumped <= 0) { thunk(.7, 130); st.u *= .4; bumped = 2; } } }
+
+/* ───────── cloth, ribbons and rig for this frame ───────── */
+function drape(s, h, c, draft, sheet, flog, al, sd, out) { // a point on a sail with its chord along +z: camber, twist and flapping
+  const t = seaTime, fill = 1 - flog, lo = smooth(0, .20, h);
+  const camber = c * (.035 + draft * lo) * sin(PI * pow(s, .72)) * fill * sd * (1 - .25 * sheet) * smooth(1.02, .9, h);
+  const luff = max(flog, smooth(12, 6, abs(al) / D) * .30) * lo;
+  const flap = luff * (.02 + .13 * s) * c * (sin(s * 7 - t * 15 + h * 7) + .5 * sin(s * 13 - t * 24 + h * 14)) * .7 * (s < .5 || flog > .3 ? 1 : .4) * smooth(0, .12, s);
+  const tw = sd * h * (.08 + .26 * (1 - sheet)) * fill * (.6 + .05 * min(st.aw, 9)), x = camber + flap, z = s * c;
+  return out.set(x * cos(tw) + z * sin(tw), 0, z * cos(tw) - x * sin(tw));
+}
+const lee = () => -(sign(st.beta) || 1);
+function sailPoint(s, h, out) { drape(s, h, chord(h), .100, st.sheet, st.flog, st.alpha, lee(), out); out.y = h * SH; return out; } // in the boom's frame
+function jibPoint(s, h, out) { // in the boat's frame, luff on the forestay
+  const c = JFOOT * (1 - h * .985) * (1 - st.furl), a = st.jib + st.jflog * sin(seaTime * 8) * .02; drape(s, h, c, .115, st.jsheet, st.jflog, st.jalpha, sign(st.jib) || lee(), out);
+  const sa = sin(a), ca = cos(a), x = out.x * ca + out.z * sa, z = out.z * ca - out.x * sa; return out.set(x, mix(JT.y, JH.y, h) + s * CLEW_UP * (1 - h) - (1 - (2 * s - 1) ** 2) * .16 * (1 - h) ** 6, mix(JT.z, JH.z, h) + z);
+}
+const P1 = V3(), P2 = V3(), P3 = V3();
+function setRib(m, pts, w) { const a = m.geometry.attributes.position.array; for (let i = 0; i <= m.n; i++) { const p = pts[i], k = w * (1 - .3 * i / m.n); a[i * 6] = p.x; a[i * 6 + 1] = p.y + k; a[i * 6 + 2] = p.z; a[i * 6 + 3] = p.x; a[i * 6 + 4] = p.y - k; a[i * 6 + 5] = p.z; } m.geometry.attributes.position.needsUpdate = true; }
+const ribPts = Array.from({ length: 12 }, () => V3());
+function shape(geo, f) { const p = geo.attributes.position; for (let i = 0; i <= NH; i++) for (let j = 0; j <= NS; j++) { f(j / NS, i / NH, P1); p.setXYZ(i * (NS + 1) + j, P1.x, P1.y, P1.z); } p.needsUpdate = true; geo.computeVertexNormals(); }
+function dressRig(dt) {
+  boomGrp.rotation.y = st.boom + st.flog * sin(seaTime * 8) * .010; shape(sailGeo, sailPoint);
+  const flying = st.furl < .985; jib.visible = flying; if (flying) shape(jibGeo, jibPoint); const rr = .012 + .038 * st.furl; roll.scale.set(rr, JT.distanceTo(JH), rr); roll.visible = st.furl > .02;
+  const t = seaTime, deg = abs(st.alpha) / D, wind = sign(st.beta) || 1, ease = min(1, dt * 5);
+  for (const [i, k] of tells.entries()) { // windward ones lift when you pinch, leeward ones when you stall
+    const d = k.j ? abs(st.jalpha) / D : deg, at = k.j ? jibPoint : sailPoint, windward = k.side === wind, f = windward ? smooth(7.5, 12.5, d) : smooth(33, 25, d); k.f += (f - k.f) * ease;
+    const cs = k.j ? camera.userData.jside : camera.userData.side; k.m.material.opacity = cs === k.side ? 1 : .40; // the far one shows through the cloth
+    at(k.s, k.h, P1); at(k.s + .12, k.h, P2); P2.sub(P1).normalize(); P3.set(P2.z, 0, -P2.x);
+    const L = .27 / 7, wild = 1 - k.f, lift = wild * (1.1 * sin(t * 5.1 + i * 2) + .7 * sin(t * 11.3 + i)) + (windward ? .10 : .02); let x = P1.x + P3.x * cs * .014, y = P1.y, z = P1.z + P3.z * cs * .014;
+    for (let n = 0; n <= 7; n++) { ribPts[n].set(x, y, z); const a = lift * (n / 7) * 1.6 + sin(t * 21 + n * 1.1 + i) * (.03 + wild * .4) * n / 7; x += P2.x * L * cos(a) + P3.x * cs * wild * .008; y += L * sin(a); z += P2.z * L * cos(a) + P3.z * cs * wild * .008; }
+    setRib(k.m, ribPts, k.j ? .012 : .009);
+  }
+  for (const [i, k] of leech.entries()) { const f = smooth(5, 11, deg) * smooth(42, 27, deg); k.f += (f - k.f) * ease; sailPoint(.93, k.h, P1); sailPoint(1, k.h, P3); P2.subVectors(P3, P1).normalize(); const L = .48 / 8, w = 1 - k.f, sd = -wind; let x = P3.x, y = P3.y, z = P3.z, a = 0;
+    for (let n = 0; n <= 8; n++) { ribPts[n].set(x, y, z); a = w * (1.9 + .5 * sin(t * 6 + i * 2 + n * .6)) * sd + sin(t * 15 - n * .9 + i) * (.10 + .2 * w); x += L * (P2.x * cos(a) + P2.z * sin(a)); z += L * (P2.z * cos(a) - P2.x * sin(a)); y += L * (.12 * sin(t * 9 + n) - .35 * w); } setRib(k.m, ribPts, .013); }
+  for (const { m, p } of wool) { const L = .30 / 10, dx = -sin(st.beta), dz = cos(st.beta), dr = smooth(4, 1, st.aw); let x = p.x, y = p.y, z = p.z; for (let n = 0; n <= 10; n++) { ribPts[n].set(x, y, z); const w = (sin(t * 13 - n * .9) * .34 + sin(t * 7.3 - n * .5) * .18) * n / 10; x += L * (dx + dz * w); z += L * (dz - dx * w); y -= L * (.12 + dr * .8); } setRib(m, ribPts, .008); }
+  vane.rotation.y = -st.beta + sin(t * 3.1) * .03;
+  // lines
+  const bs = sin(boomGrp.rotation.y), bc = cos(boomGrp.rotation.y), on = (d, o) => o.set(bs * d, BOOM_Y - .09, MAST + bc * d);
+  stretch(vang, tB.set(0, cabY(0, MAST) + .08, MAST + .07), on(.95, tA)); stretch(sheetA, tB.copy(BLOCK).setX(-.016), on(3.10, tA)); stretch(sheetB, tB.copy(BLOCK).setX(.016), on(3.22, tA));
+  jibPoint(1, 0, P2); for (const [i, s] of [-1, 1].entries()) { const [a, b] = jSheet[i]; a.visible = b.visible = flying; const car = P3.set(s * .47, cabY(.47, -.55) + .06, -.55);
+    if (sign(st.jib) === s) { stretch(a, P2, car); b.visible = false; } else { const mid = P1.set(s * .10 * 1.2, P2.y - .28, MAST - .16); stretch(a, P2, tA.copy(mid)); stretch(b, tB.copy(mid), car); } }
+  helm3d.rotation.y = st.rud * .55;
+}
+
+/* ───────── camera: you, sitting on the windward side of the cockpit ───────── */
+const look = { yaw: 0, pitch: 0, tx: 0, ty: 0 }, seat = { x: -.70, to: 0, dip: 0 }, SEATZ = 2.42;
+const eye = V3(); Object.assign(camera.userData, { side: 1, jside: 1 });
+function placeCamera(dt) {
+  const w = sign(st.beta) || 1; seat.to ||= w; if (seat.to !== w && abs(st.beta) > .14) seat.to = w;
+  const goal = seat.to * (.62 + .22 * smooth(.08, .30, abs(st.heel))); seat.x += clamp(goal - seat.x, -1.3 * dt, 1.3 * dt) * min(1, .25 + abs(goal - seat.x) * 3);
+  seat.dip += (smooth(.45, .05, abs(seat.x)) * .16 - seat.dip) * min(1, dt * 6);
+  look.yaw += (look.tx - look.yaw) * min(1, dt * 14); look.pitch += (look.ty - look.pitch) * min(1, dt * 14);
+  boat.updateMatrixWorld(); eye.set(seat.x, 1.92 - seat.dip, SEATZ); 
+  camera.userData.side = eye.x * cos(st.boom) - (SEATZ - MAST) * sin(st.boom) > 0 ? 1 : -1; camera.userData.jside = eye.x * cos(st.jib) - (SEATZ - JT.z) * sin(st.jib) > 0 ? 1 : -1;
+  camera.position.copy(eye.applyMatrix4(boat.matrixWorld)); const breathe = sin(seaTime * .7) * .003;
+  camera.rotation.set(look.pitch - 1.5 * D + st.pitch * .35 + breathe, -st.psi - look.yaw + seat.x * .17, -(st.heel + st.roll) * .30 + st.slam * .012 * sin(seaTime * 34));
+}
+// sun through the cloth: a sail glows when you and the sun are on opposite sides of it
+function glowCloth(mat, ang, pz) { const a = -st.psi + ang, nx = cos(a), nz = -sin(a), sunN = sunDir.x * nx + sunDir.z * nz, camN = (camera.position.x - st.x - sin(st.psi) * -pz) * nx + (camera.position.z - st.z + cos(st.psi) * -pz) * nz;
+  mat.emissiveIntensity = mix(mat.emissiveIntensity, .05 + (sunN * camN < 0 ? min(1, abs(sunN) * 1.3) : 0) * .30 * S.uPower.value, .1); }
+
+/* ───────── sound, made from noise ───────── */
+let ac, au = {};
+function startSound() {
+  if (ac) { ac.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  try { ac = new C(); } catch { return; }
+  const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let l = 0; for (let i = 0; i < len; i++) { const w = random() * 2 - 1; l = (l + .04 * w) / 1.04; d[i] = w * .35 + l * 6; }
+  au.out = ac.createGain(); au.out.gain.value = +opt.sound; au.out.connect(ac.destination);
+  const ch = (type, f, q, rate) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(au.out); s.start(0, random() * 3); return { b, g }; };
+  au.wind = ch('bandpass', 420, .7, 1); au.hiss = ch('highpass', 2600, .3, 1.1); au.wash = ch('bandpass', 700, .5, .8); au.lap = ch('lowpass', 260, 1, .6); au.flap = ch('bandpass', 190, .9, 1.3); au.buf = buf;
+}
+function thunk(v, f = 100) { if (!ac || !opt.sound) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = f > 300 ? 'sine' : 'triangle'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); g.gain.setValueAtTime(v * .35, t); g.gain.exponentialRampToValueAtTime(.001, t + (f > 300 ? .7 : .28)); o.connect(g).connect(au.out); o.start(t); o.stop(t + .8); }
+function click() { if (!ac || !opt.sound) return; const t = ac.currentTime, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = au.buf; b.type = 'bandpass'; b.frequency.value = 2300 + random() * 500; b.Q.value = 5; g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.001, t + .035); s.connect(b).connect(g).connect(au.out); s.start(t, random() * 3, .05); }
+function mixSound() { if (!ac) return; const t = ac.currentTime, set = (c, g, f) => { c.g.gain.setTargetAtTime(g, t, .12); if (f) c.b.frequency.setTargetAtTime(f, t, .2); }, w = clamp(st.aw / 12, 0, 1.3), s = clamp(st.u / 4.5, 0, 1.2), ah = .8 + .2 * sin(seaTime * 1.7) * sin(seaTime * .6);
+  set(au.wind, w * w * .34 * ah, 260 + st.aw * 48); set(au.hiss, s * s * .05); set(au.wash, s * .20 * (.85 + .15 * sin(seaTime * 2.3)), 420 + s * 520); set(au.lap, .10 + .08 * max(0, sin(seaTime * 1.9)) * (1 - s)); set(au.flap, max(st.flog, st.jflog * .8 * (1 - st.furl)) * w * (.5 + .5 * sin(seaTime * 17)) * .9); }
+
+/* ───────── hands: helm along the bottom, mainsheet on the right, jib sheet on the left, look anywhere else ───────── */
+const touch = new Map(); let clickAt = 0, lastTap = 0; const helmKey = { l: 0, r: 0, i: 0, o: 0, ji: 0, jo: 0 };
+canvas.addEventListener('pointerdown', e => {
+  if (!playing) return; e.preventDefault(); if (ac && ac.state !== 'running') ac.resume(); const w = innerWidth, h = innerHeight, used = k => [...touch.values()].some(t => t.k === k);
+  let k = 'look'; if (e.clientX > w - 84 && e.clientY > h * .30) k = 'sheet'; else if (opt.jib && e.clientX < 76 && e.clientY > h * .30) k = 'jib'; else if (e.clientY > h - 196) k = 'helm'; if (used(k)) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  touch.set(e.pointerId, { k, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY,  t: performance.now(), far: 0 });
+});
+canvas.addEventListener('pointermove', e => {
+  const t = touch.get(e.pointerId); if (!t) return; const dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY; t.far = max(t.far, hypot(t.x - t.x0, t.y - t.y0));
+  if (t.k === 'helm') { st.helm = clamp((t.x - t.x0) / 92, -1, 1) * (opt.tiller ? -1 : 1); teach.helm += abs(dx); }
+  if (t.k === 'sheet' || t.k === 'jib') { const id = t.k === 'jib' ? 'jsheet' : 'sheet'; if (opt.trim === 'crew' || (opt.trim === 'main' && t.k === 'jib')) { if (sayT <= 0) say('Your crew has that sheet. You can take it back on the chart.', 3); return; }
+    const was = st[id]; st[id] = clamp(was + dy / (innerHeight * .46), 0, 1); clickAt += abs(st[id] - was); if (clickAt > .022) { clickAt = 0; if (st[id] > was) click(); } teach[id] += abs(dy); }
+  if (t.k === 'look') { look.tx = clamp(look.tx - dx * .0052, -2.9, 2.9); look.ty = clamp(look.ty + dy * .0046, -1.0, 1.15); teach.look += hypot(dx, dy); }
+});
+const up = e => { const t = touch.get(e.pointerId); if (!t) return; touch.delete(e.pointerId); if (t.k === 'helm') st.helm = 0;
+  if (t.far < 9 && performance.now() - t.t < 350 && e.type === 'pointerup') { if (hitChart(e.clientX, e.clientY)) return openChart(); const n = performance.now(); if (n - lastTap < 380) { look.tx = look.ty = 0; } lastTap = n; } };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+document.addEventListener('touchmove', e => { if (!e.target.closest?.('#paper')) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
+const ray = new THREE.Raycaster(); function hitChart(x, y) { ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera); return ray.intersectObject(chartMesh).length > 0; }
+addEventListener('keydown', e => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'i', s: 'i', ArrowUp: 'o', w: 'o', e: 'ji', q: 'jo' }[e.key]; if (k && playing) { helmKey[k] = 1; e.preventDefault(); } if (e.key === 'Escape') $('chart').classList.contains('on') ? closeChart() : playing && openChart(); });
+addEventListener('keyup', e => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'i', s: 'i', ArrowUp: 'o', w: 'o', e: 'ji', q: 'jo' }[e.key]; if (k) { helmKey[k] = 0; if (k === 'l' || k === 'r') st.helm = 0; } });
+
+/* ───────── words on the water ───────── */
+let sayT = 0; function say(m, s = 4) { $('say').textContent = m; $('say').classList.add('on'); sayT = s; }
+const teach = { helm: 0, sheet: 0, jsheet: 0, jflap: 0, jstall: 0, look: 0, n: opt.seen === 2 ? 5 : opt.seen ? 2 : 0, wait: 0, irons: 0, flap: 0, stall: 0, cool: 6 };
+function coach(dt) {
+  if (sayT > 0 && (sayT -= dt) <= 0) $('say').classList.remove('on'); if (!opt.hints) return;
+  if (teach.n < 5) { const L = [[opt.tiller ? 'Slide along the bottom to push the tiller. The bow goes the other way.' : 'Slide left or right along the bottom to steer.', () => teach.helm > 130], [opt.trim === 'crew' ? 'Your crew has the sheets. Just steer.' : 'The right rope is the mainsheet. Pull down to bring the main in, push up to let it out.', () => teach.sheet > 110 || (opt.trim === 'crew' && teach.wait > 4)], ['The left rope is the jib sheet. It works the same way, and the jib tacks itself across.', () => teach.jsheet > 90 || ((opt.trim !== 'both' || !opt.jib) && teach.wait > 4) || teach.wait > 12], ['Drag anywhere else to look around. Double tap to face forward.', () => teach.look > 150], ['Tap the chart on the hatch for wind, light, courses and crew.', () => teach.wait > 5]][teach.n];
+    if (sayT <= 0.3) say(L[0], 3); teach.wait += dt; if (teach.wait > 2.2 && L[1]()) { teach.n++; teach.wait = 0; sayT = .4; if (teach.n === 5) { opt.seen = 2; save(); } } return; }
+  const d = abs(st.alpha) / D, b = abs(st.beta) / D, acc = (k, on) => teach[k] = on ? teach[k] + dt : 0;
+  acc('irons', b < 34 && st.u < .7); const mine = opt.trim !== 'crew', jd = abs(st.jalpha) / D, both = opt.trim === 'both' && opt.jib; acc('flap', d < 6 && b > 40 && mine); acc('stall', d > 40 && b < 115 && mine && st.sheet > .1); acc('jflap', jd < 6 && b > 38 && both); acc('jstall', jd > 38 && b < 110 && both && st.jsheet > .1);
+  if ((teach.cool -= dt) > 0 || sayT > 0) return;
+  const m = teach.irons > 2.5 ? 'You’re head to wind. Steer to one side and hold it until the sail fills.' : teach.flap > 4 ? 'The mainsail is flapping. Pull the right rope in until it goes quiet.' : teach.stall > 5 ? 'Main is in too tight. Ease the right rope until its red and green ribbons stream together.' : teach.jflap > 4 ? 'The jib is flapping. Pull the left rope in.' : teach.jstall > 6 ? 'Jib is in too tight. Ease the left rope until its ribbons stream together.' : ''; if (m) { say(m, 4.5); teach.cool = 13; }
+}
+
+/* ───────── the overlay ───────── */
+$('arc').setAttribute('d', `M${sin(-1.08) * 100} ${-cos(1.08) * 100}A100 100 0 0 1 ${sin(1.08) * 100} ${-cos(1.08) * 100}`);
+$('ticks').innerHTML = [-1, -.72, -.45, -.2, .2, .45, .72, 1].map(k => { const a = k * 1.08, l = abs(k) > .9 ? 14 : 9; return `<path stroke="${k < 0 ? '#e2513f' : '#3fb59a'}" d="M${sin(a) * 100} ${-cos(a) * 100}L${sin(a) * (100 - l)} ${-cos(a) * (100 - l)}"/>`; }).join('');
+const ropeI = $('rope').children[0], ropeU = $('rope').children[1], ropeL = $('ropeL'), kn = $('kn'), markEl = $('mark'); let ropeH = 1, hudT = 0; const mv = V3();
+function drawHud(dt, target) {
+  $('stick').setAttribute('transform', `rotate(${st.rud * (opt.tiller ? -1 : 1) * 1.08 / D})`);
+  const y = (.10 + st.sheet * .74) * ropeH; ropeU.style.transform = `translateY(${y}px)`; ropeI.style.backgroundPositionY = y + 'px'; const yj = (.10 + st.jsheet * .74) * ropeH; ropeL.children[1].style.transform = `translateY(${yj}px)`; ropeL.children[0].style.backgroundPositionY = yj + 'px';
+  if ((hudT -= dt) < 0) { hudT = .2; kn.textContent = max(0, hypot(st.u, st.v) / KN * (st.u < 0 ? 0 : 1)).toFixed(1); ropeH = $('rope').clientHeight; compTex.redraw(); logTex.redraw(); ropeL.style.display = opt.jib ? '' : 'none'; ropeL.style.opacity = opt.trim === 'both' ? 1 : .4; $('rope').style.opacity = opt.trim === 'crew' ? .4 : 1; }
+  if (!target) { markEl.style.display = 'none'; return; }
+  const w = innerWidth, h = innerHeight, dist = hypot(target[0] - st.x, target[1] - st.z), label = race.leg === 0 ? 'Start' : race.leg > race.marks.length ? 'Finish' : `Mark ${race.leg}`; mv.set(target[0], 2.6, target[1]).project(camera); const front = mv.z < 1, sx = (mv.x * .5 + .5) * w, sy = (.5 - mv.y * .5) * h;
+  let x, yy, svg; if (front && sx > 34 && sx < w - 60) { x = sx; yy = clamp(sy - 52, 90, h - 260); svg = '<svg width="14" height="9" viewBox="0 0 14 9" style="position:absolute;left:50%;margin-left:-7px;top:100%"><path d="M1 1 7 7 13 1" fill="none" stroke="#ff8a4a" stroke-width="3"/></svg>'; }
+  else { const rel = wrap(atan2(target[0] - st.x, -(target[1] - st.z)) + camera.rotation.y), L = rel < 0; x = L ? 42 : w - 100; yy = h * .45; svg = `<svg width="14" height="22" viewBox="0 0 14 22"><path d="${L ? 'M12 2 3 11l9 9' : 'M2 2l9 9-9 9'}" fill="none" stroke="#ff8a4a" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+  markEl.style.display = 'block'; const html = `${svg}${label}<br>${Math.round(dist)} m${race.leg ? '<br>' + clock(race.t) : ''}`; if (markEl.dataset.h !== html) { markEl.dataset.h = html; markEl.innerHTML = html; } markEl.style.transform = `translate(${x}px,${yy}px) translate(-50%,-50%)`;
+}
+
+/* ───────── chart sheet ───────── */
+const view = { x: 0, z: 0, k: 0, mode: 'bay' }, mapC = $('map');
+function setView(m) { const w = mapC.clientWidth, h = mapC.clientHeight; view.mode = m; if (m === 'bay') Object.assign(view, { x: HOME.x, z: HOME.z, k: min(w / 83000, h / 61000) }); else Object.assign(view, { x: org.x + st.x, z: org.z + st.z, k: min(w, h) / 6500 }); }
+function drawMap() { const w = mapC.clientWidth, h = mapC.clientHeight, q = min(3, devicePixelRatio || 1); if (!w) return; if (mapC.width !== Math.round(w * q)) { mapC.width = Math.round(w * q); mapC.height = Math.round(h * q); } const x = mapC.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); x.fillStyle = '#efece2'; x.fillRect(0, 0, w, h); drawBay(x, w, h, view.x, view.z, view.k, 1); document.querySelectorAll('#zoom button').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === view.mode)); }
+{ // drag to pan, pinch or scroll to zoom
+  const P = new Map(); const spread = () => { const [a, b] = [...P.values()]; return { d: hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  const zoomAt = (f, cx, cy) => { const b = mapC.getBoundingClientRect(), dx = cx - b.left - b.width / 2, dy = cy - b.top - b.height / 2, k = clamp(view.k * f, .004, .6); view.x += dx / view.k - dx / k; view.z += dy / view.k - dy / k; view.k = k; view.mode = ''; };
+  mapC.addEventListener('pointerdown', e => { try { mapC.setPointerCapture(e.pointerId); } catch {} P.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  mapC.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; if (P.size === 1) { view.x -= (e.clientX - p.x) / view.k; view.z -= (e.clientY - p.y) / view.k; view.mode = ''; p.x = e.clientX; p.y = e.clientY; } else if (P.size === 2) { const a = spread(); p.x = e.clientX; p.y = e.clientY; const b = spread(); view.x -= (b.x - a.x) / view.k; view.z -= (b.y - a.y) / view.k; zoomAt(b.d / (a.d || 1), b.x, b.y); } drawMap(); });
+  const off = e => P.delete(e.pointerId); mapC.addEventListener('pointerup', off); mapC.addEventListener('pointercancel', off); mapC.addEventListener('wheel', e => { e.preventDefault(); zoomAt(exp(-e.deltaY * .002), e.clientX, e.clientY); drawMap(); }, { passive: false });
+  $('zoom').onclick = e => { const b = e.target.closest('button'); if (b) { setView(b.dataset.z); drawMap(); } };
+}
+function fillChart() {
+  const [n, d] = nearestPlace(); $('cP').textContent = `${latlon()}, ${d < 1500 ? 'off ' + n : `${(d / 1000).toFixed(d < 9950 ? 1 : 0)} km from ${n}`}`;
+  $('cW').textContent = windText(); $('cC').textContent = seaText(); $('cL').textContent = swellText(); $('cS').textContent = (opt.wmode === 'live' && sky.temp !== null ? Math.round(sky.temp) + '°, ' : '') + (opt.wmode === 'live' ? skyWords() : { morning: 'morning light', midday: 'midday sun', evening: 'evening light', grey: 'overcast' }[opt.sky]);
+  const live = opt.wmode === 'live', w = $('wnote'); w.textContent = live ? (looking ? 'Looking up the weather on the bay…' : report.note + ' ') : 'Your own conditions. Switch to Live for the weather on the bay now.'; if (live && !looking && report.state === 'live' && report.src) { const a = document.createElement('a'); a.href = report.src; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; try { a.textContent = new URL(report.src).hostname.replace(/^www\./, ''); w.append(a); } catch {} }
+  $('again').hidden = !live; $('again').disabled = looking; $('mine').hidden = live;
+  document.querySelectorAll('.seg[data-k]').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(opt[s.dataset.k]) === b.dataset.v)));
+  const b = opt.best['s25' + opt.course + wx.kn]; $('log').textContent = `Sailed ${(st.dist / 1000).toFixed(2)} km, top speed ${st.top.toFixed(1)} kn${b ? `, best here ${clock(b)}` : ''}`; drawMap();
+}
+let paused = false, dirty = {};
+function openChart() { paused = true; dirty = {}; touch.clear(); st.helm = 0; $('chart').classList.add('on'); if (!view.k) setView('bay'); else if (view.mode) setView(view.mode); fillChart(); $('paper').scrollTop = 0; $('chart').setAttribute('aria-hidden', 'false'); if (ac) au.out.gain.setTargetAtTime(.0, ac.currentTime, .15); }
+function closeChart() { $('chart').classList.remove('on'); $('chart').setAttribute('aria-hidden', 'true'); paused = false; if (ac) au.out.gain.setTargetAtTime(+opt.sound, ac.currentTime, .2);
+  if (dirty.home) { $('fresh').blur(); } if (dirty.course) { setCourse(); newSail(); look.tx = look.ty = 0; if (race.on) say('You’re on the start line off Williamstown. Sail up through the yellow buoys to start.', 6); } }
+$('chartbtn').onclick = openChart; $('sail').onclick = closeChart; $('chart').onclick = e => { if (e.target === $('chart')) closeChart(); };
+document.querySelectorAll('.seg[data-k]').forEach(s => s.onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k, v = b.dataset.v; opt[k] = isNaN(v) ? v : +v; save(); dirty[k] = 1;
+  if (k === 'wmode') { if (v === 'live') { if (report.state === 'live') { useLive(lastLive); lookUp(); } else { useTypical(''); lookUp(); } } else { opt.from = Math.round(wx.dir / D / 90) * 90 % 360; opt.wind = [6, 10, 15, 20].sort((a, b) => abs(a - wx.kn) - abs(b - wx.kn))[0]; rollWeather(); refreshSky(true); updateWaves(0, true); } } if (k === 'wind' || k === 'from') { rollWeather(); updateWaves(0, true); if (race.on) dirty.course = 1; } if (k === 'jib') st.furl = v === '1' ? 0 : 1; if (k === 'sky') refreshSky(true); if (k === 'hints' && +opt.hints) Object.assign(teach, { n: 0, helm: 0, sheet: 0, jsheet: 0, look: 0, wait: 0 }); fillChart(); chartTex.redraw(); });
+$('fresh').onclick = () => { opt.course = 'free'; setCourse(); moveTo(START.x, START.z); track.length = 0; newSail(true); dirty.course = 0; dirty.home = 1; setView('me'); fillChart(); chartTex.redraw(); };
+$('again').onclick = () => { lookUp(true); fillChart(); };
+
+/* ───────── main loop ───────── */
+let trackT = 0, playing = false, last = 0, slow = 0, fast = 0, target = null, fadeAcc = 0;
+function sim(dt) {
+  if (helmKey.l || helmKey.r) st.helm = (helmKey.r - helmKey.l) * (opt.tiller ? 1 : 1); if (helmKey.i || helmKey.o) st.sheet = clamp(st.sheet + (helmKey.i - helmKey.o) * dt * .5, 0, 1); if (helmKey.ji || helmKey.jo) st.jsheet = clamp(st.jsheet + (helmKey.ji - helmKey.jo) * dt * .5, 0, 1);
+  bumped -= dt; driftWind(dt); updateWaves(dt); const s = wx.kn * KN * .85 * dt; gustOff.y -= s * 1; // gusts run downwind
+  const n = max(1, Math.ceil(dt / .017)); for (let i = 0; i < n; i++) step(dt / n); recentre();
+  if ((trackT -= dt) < 0) { trackT = 10; if (playing) { track.push([org.x + st.x, org.z + st.z]); if (track.length > 900) track.splice(1, 1); freshen(); } refreshSky(); chartTex.redraw(); }
+  sailOthers(dt); target = runRace(dt); if (playing) coach(dt);
+}
+function pose(dt) {
+  boat.position.set(st.x, st.y + clamp(st.u - 3.2, 0, 2) * .03, st.z); boat.rotation.set(st.pitch, -st.psi, -(st.heel + st.roll)); boat.updateMatrixWorld();
+  dressRig(dt); placeCamera(dt); scatter();
+  const u = waterMat.uniforms; u.time.value = seaTime % 2000; u.wd.value.set(cos(wx.dir), sin(wx.dir)); u.kn.value = mix(u.kn.value, wx.kn, min(1, dt * .5)); u.boatInv.value.copy(boat.matrixWorld).invert(); u.boat.value.set(st.x, st.z);
+  water.position.set(camera.position.x, 0, camera.position.z); S.uDrift.value += dt * .00003;
+  land.position.set(-org.x, 0, -org.z); buildTown(org.x + st.x, org.z + st.z);
+  rainMesh.visible = rainMat.uniforms.amt.value > 0; if (rainMesh.visible) { rainMat.uniforms.t.value = seaTime % 1000; rainMat.uniforms.c.value.copy(camera.position); rainMat.uniforms.w.value.set(-sin(wx.dir) * wx.kn * .35, 0, cos(wx.dir) * wx.kn * .35); }
+  sunLight.target.position.set(st.x, st.y + 1.2, st.z); sunLight.position.copy(sunLight.target.position).addScaledVector(sunDir, 26); sunLight.target.updateMatrixWorld();
+  glowCloth(sailMat, boomGrp.rotation.y, MAST); glowCloth(jibMat, st.jib, JT.z);
+  // wake
+  const f = stampMat.uniforms; f.p.value.set(st.x, st.z); f.f.value.set(sin(st.psi), -cos(st.psi)); f.sp.value = max(0, st.u);
+  renderer.autoClear = false; renderer.setRenderTarget(wakeRT); fadeAcc += dt * 24; if (fadeAcc >= 1) { fadeMat.uniforms.k.value = floor(fadeAcc) / 255; fadeAcc %= 1; quad.material = fadeMat; renderer.render(quadScene, quadCam); } quad.material = stampMat; renderer.render(quadScene, quadCam); renderer.setRenderTarget(null); renderer.autoClear = true;
+  // spray off the bow
+  spAcc += dt * clamp(st.u - 2.2, 0, 3) * 26 * (1 + max(0, -st.pitch) * 14); while (spAcc > 1) { spAcc--; const i = spI++ % SPN, s = random() < .5 ? -1 : 1; P1.set(s * .22, .22, -2.75 + random() * .4).applyMatrix4(boat.matrixWorld); spP.set([P1.x, P1.y, P1.z], i * 3); const o = s * (.8 + random() * 1.7), fw = st.u * (.55 + random() * .3); spV[i].set(sin(st.psi) * fw + cos(st.psi) * o, 1.0 + random() * 2.0, -cos(st.psi) * fw + sin(st.psi) * o); spL[i] = .8; }
+  for (let i = 0; i < SPN; i++) if (spL[i] > 0) { spL[i] -= dt; const v = spV[i]; v.y -= 9.8 * dt; spP[i * 3] += v.x * dt; spP[i * 3 + 1] += v.y * dt; spP[i * 3 + 2] += v.z * dt; if (spL[i] <= 0) spP[i * 3 + 1] = -99; } spGeo.attributes.position.needsUpdate = true;
+  for (const g of gulls) { g.a += dt * 5 / g.R; if (hypot(g.cx - st.x, g.cz - st.z) > 90) { g.cx = st.x + sin(st.psi) * 50 + (random() - .5) * 40; g.cz = st.z - cos(st.psi) * 50 + (random() - .5) * 40; } g.g.position.set(g.cx + cos(g.a) * g.R, g.h + sin(g.a * 2) * 1.5, g.cz + sin(g.a) * g.R); g.g.rotation.set(0, -g.a + PI, .35); const fl = sin(seaTime * 7 + g.R) * .5 * smooth(-.2, .5, sin(seaTime * .5 + g.R)) + .12; g.l.rotation.z = -fl; g.r.rotation.z = fl; }
+}
+function frame(now) {
+  requestAnimationFrame(frame); if (document.hidden) { last = now; return; }
+  const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); if (window.__hold) return;
+  if (!paused) { sim(dt); pose(dt); drawHud(dt, target); mixSound(); renderer.render(scene, camera); } else if (dirty.sky || dirty.course || dirty.jib || dirty.home || dirty.wmode) { pose(.001); renderer.render(scene, camera); }
+  // keep it smooth: drop resolution before dropping frames
+  if (playing && !paused && raw < .2) { slow = raw > .0225 ? slow + 1 : max(0, slow - .5); if (slow > 50 && dpr > 1) { dpr = max(1, dpr - .25); slow = 0; resize(); } }
+}
+document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
+
+/* ───────── cast off ───────── */
+boot.ready = true; resize(); useTypical(''); report.note = ''; newSail(true); updateWaves(10, true); setCourse(); sim(.02); pose(.02); renderer.render(scene, camera);
+const redraw = () => { nameTex.redraw(); sailTex.redraw(); jibTex.redraw(); chartTex.redraw(); };
+Promise.all([document.fonts?.load(`600 40px "Instrument Sans"`), document.fonts?.load('400 40px Kalam')]).then(redraw).catch(() => {}); setTimeout(redraw, 2500);
+requestAnimationFrame(t => { last = t; frame(t); });
+lookUp().then(() => { if (!playing) { newSail(true); st.x = START.x - org.x; st.z = START.z - org.z; } });
+$('go').disabled = false; $('go').textContent = 'Cast off';
+$('go').onclick = () => { startSound(); playing = true; track.length = 0; $('start').classList.add('off'); $('hud').classList.add('on'); look.ty = 0; $('go').blur(); };
+// carry the sail across an update of this page
+window.claude?.hot?.snapshot?.(() => ({ wx: { ...wx }, org: { ...org }, playing, st: { x: st.x, z: st.z, psi: st.psi, u: st.u, sheet: st.sheet, dist: st.dist, top: st.top, jsheet: st.jsheet } }));
+const revive = d => { if (!d?.st) return; Object.assign(wx, d.wx); Object.assign(st, d.st); if (d.org) Object.assign(org, d.org); refreshSky(true); cellKey = ''; redraw(); if (d.playing) { playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); } };
+window.claude?.hot?.ready ? window.claude.hot.ready(revive) : revive(window.claude?.hot?.data);
+window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
+</script>
+</body>
+</html>
