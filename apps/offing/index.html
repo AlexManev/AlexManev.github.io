@@ -107,7 +107,7 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
 <div id="chart" aria-hidden="true">
   <div id="paper" role="dialog" aria-label="Chart and settings">
     <div id="mapbox"><canvas id="map" aria-label="Chart of Port Phillip showing your position"></canvas><div class="seg" id="zoom"><button data-z="bay">Whole bay</button><button data-z="me">Where I am</button></div></div>
-    <dl><dt>Position</dt><dd id="cP"></dd><dt>Wind</dt><dd id="cW"></dd><dt>Sea</dt><dd id="cC"></dd><dt>Sky</dt><dd id="cS"></dd></dl>
+    <dl><dt>Position</dt><dd id="cP"></dd><dt>Wind</dt><dd id="cW"></dd><dt>Sea</dt><dd id="cC"></dd><dt>Swell</dt><dd id="cL"></dd><dt>Sky</dt><dd id="cS"></dd></dl>
     <fieldset><legend>Weather</legend><div class="seg" data-k="wmode"><button data-v="live">Live</button><button data-v="mine">Choose my own</button></div></fieldset>
     <p id="wnote"></p><button id="again" class="link">Check again now</button>
     <div id="mine">
@@ -124,7 +124,7 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
       <fieldset><legend>Sound</legend><div class="seg" data-k="sound"><button data-v="1">On</button><button data-v="0">Off</button></div></fieldset>
     </div>
     <p id="log"></p>
-    <p id="credit">Shoreline: Victorian locality boundaries, Geoscape Australia (PSMA), CC BY 4.0, and GSHHG. Weather: Open-Meteo.com, CC BY 4.0. Landmarks and beacons are approximate. A game, not for navigation.</p>
+    <p id="credit">Shoreline: Victorian locality boundaries, Geoscape Australia (PSMA), CC BY 4.0, and GSHHG. Weather and swell: Open-Meteo.com, CC BY 4.0. Landmarks and beacons are approximate. A game, not for navigation.</p>
     <a class="home" href="../../">← Back to home</a>
     <div class="act"><button id="fresh">Back to club</button><button id="sail">Back to the boat</button></div>
   </div>
@@ -291,23 +291,27 @@ function setSky(k, az) {
 /* ───────── waves: one formula, used by the shader and by the boat ───────── */
 const WAVES = [ // heading off the wind, length as a share of the main wave, height share
   [ .10, 1, .34], [-.38, .66, .24], [ .52, .45, .17], [-.75, .30, .10], [.95, .20, .06]];
-const waveU = WAVES.map(() => new THREE.Vector4()), wavePh = new Float32Array(5), sea = { hs: .1, L: 3, toHs: .1, toL: 3, fetch: 1000, t: 0 };
+const SWELL = [[.05, 1, .30], [-.11, .80, .187]]; // two long trains close in length, so the swell comes in sets; same columns, off the swell's own heading
+const NW = WAVES.length + SWELL.length;
+const waveU = Array.from({ length: NW }, () => new THREE.Vector4()), wavePh = new Float32Array(NW), sea = { hs: .1, L: 3, toHs: .1, toL: 3, fetch: 1000, t: 0, live: null, sh: 0, sdir: 0, sT: 8 }; // live: the swell reading, if any
 let seaTime = 0;
 function readSea() { // significant height and length from wind speed and the open water upwind of the boat (JONSWAP growth curves)
   sea.fetch = max(120, fetchFrom(org.x + st.x, org.z + st.z, wx.dir)); const U = max(1.5, wx.kn * KN), F = min(9.81 * sea.fetch / (U * U), 2.2e4);
   sea.toHs = .0016 * sqrt(F) * U * U / 9.81 * .92; const T = .286 * pow(F, 1 / 3) * U / 9.81; sea.toL = clamp(1.56 * T * T, 1.3, 34);
 }
 const seaText = () => `${sea.toHs < .08 ? 'under 0.1' : sea.toHs.toFixed(1)} m, ${sea.toHs < .08 ? 'near flat' : sea.toHs < .3 ? 'small chop' : sea.toHs < .6 ? 'short chop' : sea.toHs < 1 ? 'choppy' : 'rough'} (${sea.fetch < 1000 ? Math.round(sea.fetch / 100) * 100 + ' m' : Math.round(sea.fetch / 1000) + ' km'} of open water upwind)`;
+const swellText = () => { const s = opt.wmode === 'live' && sea.live; return !s ? (opt.wmode === 'live' ? 'no reading here' : 'none') : s.hs < .05 ? 'next to none' : `${s.hs.toFixed(1)} m from ${compass(s.dir * D)}, every ${Math.round(s.T)} s`; };
 function updateWaves(dt, snap) {
   seaTime += dt; if (snap || (sea.t -= dt) < 0) { sea.t = 4; readSea(); }
   const e = snap ? 1 : min(1, dt * .12); sea.hs += (sea.toHs - sea.hs) * e; sea.L += (sea.toL - sea.L) * e;
-  WAVES.forEach(([o, L, a], i) => {
-    const k = 2 * PI / max(.8, sea.L * L), th = wx.dir + PI + o, w = waveU[i], kx = sin(th) * k, kz = -cos(th) * k; // waves run downwind
+  const sw = opt.wmode === 'live' ? sea.live : null; if (sw) { const q = snap || sea.sh < .02 ? 1 : e; sea.sdir += wrap(sw.dir * D - sea.sdir) * q; sea.sT += (sw.T - sea.sT) * q; } sea.sh += ((sw ? sw.hs : 0) - sea.sh) * e;
+  const train = (i, k, th, amp) => { const w = waveU[i], kx = sin(th) * k, kz = -cos(th) * k; // waves run downwind
     wavePh[i] = (wavePh[i] + (kx - w.x) * st.x + (kz - w.y) * st.z + sqrt(9.81 * k) * dt) % (2 * PI); // stay in step under the boat as the sea changes
-    w.set(kx, kz, a * sea.hs / 1.31, k);
-  });
+    w.set(kx, kz, amp, k); };
+  WAVES.forEach(([o, L, a], i) => train(i, 2 * PI / max(.8, sea.L * L), wx.dir + PI + o, a * sea.hs / 1.31));
+  SWELL.forEach(([o, L, a], i) => train(WAVES.length + i, (2 * PI / sea.sT) ** 2 / 9.81 / L, sea.sdir + PI + o, a * sea.sh));
 }
-function seaHeight(x, z) { let h = 0; for (let i = 0; i < 5; i++) { const w = waveU[i]; h += w.z * sin(w.x * x + w.y * z - wavePh[i]); } return h; }
+function seaHeight(x, z) { let h = 0; for (let i = 0; i < NW; i++) { const w = waveU[i]; h += w.z * sin(w.x * x + w.y * z - wavePh[i]); } return h; }
 
 /* gusts: dark patches drifting down the wind that you can see coming */
 const gustOff = new THREE.Vector2();
@@ -359,12 +363,12 @@ const HULL = /* glsl */`float wl(float z){ float t = clamp((z + 3.05) / 6.67, 0.
 const waterMat = new THREE.ShaderMaterial({
   uniforms: { ...S, w: { value: waveU }, ph: { value: wavePh }, rip: { value: rippleTexture() }, time: { value: 0 }, wd: { value: new THREE.Vector2() }, gOff: { value: gustOff }, kn: { value: 10 },
     deep: { value: V3() }, wake: { value: wakeRT.texture }, boatInv: { value: new THREE.Matrix4() }, boat: { value: new THREE.Vector2() } },
-  vertexShader: /* glsl */`uniform vec4 w[5]; uniform float ph[5]; varying vec3 vW; varying float vH;
-  void main(){ vec3 p = (modelMatrix * vec4(position, 1.)).xyz; float d = distance(p.xz, cameraPosition.xz), h = 0.;
-    for (int i = 0; i < 5; i++) h += w[i].z * sin(dot(w[i].xy, p.xz) - ph[i]) * smoothstep(1.1, .5, d * w[i].w * .02);
-    p.y = h - d * d / 14.87e6; vW = p; vH = h; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+  vertexShader: /* glsl */`uniform vec4 w[${NW}]; uniform float ph[${NW}]; varying vec3 vW; varying float vH;
+  void main(){ vec3 p = (modelMatrix * vec4(position, 1.)).xyz; float d = distance(p.xz, cameraPosition.xz), h = 0.; vH = 0.;
+    for (int i = 0; i < ${NW}; i++) { h += w[i].z * sin(dot(w[i].xy, p.xz) - ph[i]) * smoothstep(1.1, .5, d * w[i].w * .02); if (i == ${WAVES.length - 1}) vH = h; } // foam and colour follow the chop, not the swell
+    p.y = h - d * d / 14.87e6; vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
   fragmentShader: /* glsl */`
-  uniform vec4 w[5]; uniform float ph[5], time, kn; uniform sampler2D rip, wake; uniform vec2 wd, gOff, boat; uniform vec3 deep; uniform mat4 boatInv;
+  uniform vec4 w[${NW}]; uniform float ph[${NW}], time, kn; uniform sampler2D rip, wake; uniform vec2 wd, gOff, boat; uniform vec3 deep; uniform mat4 boatInv;
   varying vec3 vW; varying float vH; ${SKY} ${HULL}
   float gust(vec2 p){ float a = wd.x * p.x + wd.y * p.y - gOff.x, b = -wd.y * p.x + wd.x * p.y - gOff.y;
     float n = sin(a/31. + sin(b/47.)*1.4) * sin(b/58. + sin(a/43.)*1.7) + .35 * sin(a/13. + b/29.); return smoothstep(.12, .85, n); }
@@ -373,7 +377,7 @@ const waterMat = new THREE.ShaderMaterial({
     if (rim < -.34 && lb.z > -2.4 && lb.z < 3.2 && lb.y < 1.5) discard;
     vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
     vec2 s = vec2(0.);
-    for (int i = 0; i < 5; i++){ float f = smoothstep(1.2, .3, dist * w[i].w * .012); s += w[i].xy * w[i].z * cos(dot(w[i].xy, vW.xz) - ph[i]) * f; }
+    for (int i = 0; i < ${NW}; i++){ float f = smoothstep(1.2, .3, dist * w[i].w * .012); s += w[i].xy * w[i].z * cos(dot(w[i].xy, vW.xz) - ph[i]) * f; }
     float g = gust(vW.xz);
     vec2 q = vec2(wd.x * vW.x + wd.y * vW.z, -wd.y * vW.x + wd.x * vW.z);       // y runs downwind
     vec4 r1 = texture2D(rip, q / 9.3 + vec2(.013, -.105) * time), r2 = texture2D(rip, q.yx * vec2(-1., 1.) / 23.7 + vec2(.045, .01) * time), r3 = texture2D(rip, q / 2.9 + vec2(-.05, -.23) * time);
@@ -552,9 +556,11 @@ function drawBay(x, w, h, cx, cz, k, big) { // k pixels per metre
   x.restore();
 }
 
-/* ───────── weather: Open-Meteo, looked up when the game opens ───────── */
-// free and keyless; a fixed point on Hobsons Bay is all that gets sent. A reading only counts as live if its own time stamp is recent
-const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=-37.88&longitude=144.92&cell_selection=sea&current=temperature_2m,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timeformat=unixtime';
+/* ───────── weather and swell: Open-Meteo, at the boat ───────── */
+// free and keyless; only the boat's place on the bay is sent, to about a kilometre. A reading only counts as live if its own time stamp is recent
+const wxUrls = (la, lo) => { const q = `?latitude=${la.toFixed(2)}&longitude=${lo.toFixed(2)}&cell_selection=sea&timeformat=unixtime&current=`; return [
+  `https://api.open-meteo.com/v1/forecast${q}temperature_2m,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`,
+  `https://marine-api.open-meteo.com/v1/marine${q}swell_wave_height,swell_wave_direction,swell_wave_period`]; };
 const melb = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long' }).formatToParts(d).map(q => [q.type, q.value])); return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour % 24, m: +p.minute, month: +p.month, day: p.weekday, time: new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', hour: 'numeric', minute: '2-digit' }).format(d) }; };
 const sky = { cloud: .45, rain: 0, vis: 30, temp: null }, report = { state: 'typical', note: '', src: null };
 function typical() { // what the bay usually does at this month and hour, used until or unless a live reading arrives
@@ -562,42 +568,70 @@ function typical() { // what the bay usually does at this month and hour, used u
   const [d, k, c] = [h < 9 ? [0, 8, .3] : h < 13 ? [180, 10, .35] : h < 20 ? [185, 15, .4] : [170, 9, .4], h < 11 ? [10, 9, .5] : h < 18 ? [190, 10, .5] : [20, 7, .5], [340, 15, .65], h < 12 ? [345, 13, .5] : [225, 15, .5]][s];
   return { dir: d, kn: k, gust: Math.round(k * 1.3), cloud: c, rain: 0, vis: 30, temp: null };
 }
-function applyWeather(w) {
-  wx.dir = w.dir * D; wx.kn = max(2, Math.round(w.kn)); wx.gust = max(wx.kn, Math.round(w.gust || w.kn * 1.25)); wx.gusty = wx.gust > wx.kn * 1.3; wx.shift = Math.round(clamp(3 + (wx.gust / wx.kn - 1) * 14, 3, 12)); wx.cur = 0;
-  Object.assign(sky, { cloud: w.rain ? max(w.cloud, .84) : w.cloud, rain: w.rain, vis: w.vis, temp: w.temp }); refreshSky(true); updateWaves(0, true); chartTex.redraw();
+let drift = null; // a new wind found while you sail arrives gradually
+function setWind(dir, kn, gust) {
+  const c0 = cos(wx.dir), s0 = sin(wx.dir), c = cos(dir), s = sin(dir); gustOff.x += (c - c0) * st.x + (s - s0) * st.z; gustOff.y += -(s - s0) * st.x + (c - c0) * st.z; // the gusts swing round the boat
+  Object.assign(wx, { dir, kn, gust, gusty: gust > kn * 1.3, shift: Math.round(clamp(3 + (gust / kn - 1) * 14, 3, 12)), cur: 0 });
+}
+function driftWind(dt) {
+  if (!drift) return; if (opt.wmode !== 'live') { drift = null; return; }
+  const turn = wrap(drift.dir - wx.dir), one = (a, b) => a + sign(b - a), tick = (drift.t += dt) > 2; if (tick) drift.t = 0;
+  const kn = tick ? one(wx.kn, drift.kn) : wx.kn; setWind(wx.dir + clamp(turn, -D * dt, D * dt), kn, max(kn, tick ? one(wx.gust, drift.gust) : wx.gust));
+  if (abs(turn) < .001 && wx.kn === drift.kn && wx.gust === drift.gust) drift = null;
+}
+function applyWeather(w, soft) {
+  const kn = max(2, Math.round(w.kn)), gust = max(kn, Math.round(w.gust || w.kn * 1.25)); drift = soft ? { dir: w.dir * D, kn, gust, t: 0 } : null; if (!soft) setWind(w.dir * D, kn, gust);
+  Object.assign(sky, { cloud: w.rain ? max(w.cloud, .84) : w.cloud, rain: w.rain, vis: w.vis, temp: w.temp }); sea.live = w.swell || null; refreshSky(!soft); if (!soft) updateWaves(0, true); chartTex.redraw();
 }
 const rainOf = c => c >= 95 || [65, 67, 75, 82, 86].includes(c) ? 1 : [63, 73, 81].includes(c) ? .7 : c >= 51 ? .35 : 0; // WMO weather codes
+const num = (v, a, b, d) => Number.isFinite(v) && v >= a && v <= b ? v : d;
+const recent = (t, now) => { const age = (now - t) / 3.6e6; return age <= 2 && age >= -.5; }; // false for NaN too
+function readSwell(j, X, Z, now = Date.now()) { // null unless the model really has a swell for this bay
+  const c = j?.current; if (!c || !recent(c.time * 1000, now)) return null;
+  const hs = num(c.swell_wave_height, 0, 12, null), dir = num(c.swell_wave_direction, 0, 360, null), T = num(c.swell_wave_period, 1, 30, null); if (hs === null || (hs >= .05 && (dir === null || T === null))) return null;
+  const [x, z] = at(j.longitude, j.latitude); if (!(inRing(COAST, x, z) || (z < 40000 && hypot(x - X, z - Z) < 9000))) return null; // the nearest sea cell can be out in Bass Strait, where the swell is nothing like the bay's
+  return { hs, dir: dir ?? 0, T: max(2, T ?? 8) };
+}
 function readCurrent(j, now = Date.now()) { // check shape, ranges and the date
-  const c = j?.current; if (!c) return null; const num = (v, a, b, d) => Number.isFinite(v) && v >= a && v <= b ? v : d;
-  const kn = num(c.wind_speed_10m, 0, 90, null), dir = num(c.wind_direction_10m, 0, 360, null), t = c.time * 1000; if (kn === null || dir === null || !Number.isFinite(t)) return null;
-  const age = (now - t) / 3.6e6; if (age > 2 || age < -.5) return null;
+  const c = j?.current; if (!c) return null;
+  const kn = num(c.wind_speed_10m, 0, 90, null), dir = num(c.wind_direction_10m, 0, 360, null), t = c.time * 1000; if (kn === null || dir === null) return null;
+  if (!recent(t, now)) return null;
   const rain = rainOf(num(c.weather_code, 0, 99, 0));
   return { t, kn, dir, gust: num(c.wind_gusts_10m, kn, 130, null), cloud: num(c.cloud_cover, 0, 100, 45) / 100, rain, vis: num(c.visibility / 1000, .2, 80, rain ? 10 : 30), temp: num(c.temperature_2m, -5, 48, null), url: 'https://open-meteo.com/' };
 }
 let looking = false;
 function showReport() {
-  const words = `${compass(wx.dir)} ${wx.kn} kn${wx.gust > wx.kn + 2 ? `, gusting ${wx.gust}` : ''}${sky.temp !== null ? `, ${Math.round(sky.temp)}°` : ''}, ${skyWords()}`;
+  const words = `${compass(wx.dir)} ${wx.kn} kn${wx.gust > wx.kn + 2 ? `, gusting ${wx.gust}` : ''}${sky.temp !== null ? `, ${Math.round(sky.temp)}°` : ''}, ${skyWords()}${sea.live && sea.live.hs >= .05 ? `, ${sea.live.hs.toFixed(1)} m swell` : ''}`;
   $('live').textContent = looking ? 'Looking up the weather on the bay…' : report.state === 'live' ? words + '. ' + report.note : report.note;
   $('live').className = report.state; const a = $('src'); a.hidden = !(report.state === 'live' && report.src); if (report.src) { a.href = report.src; try { a.textContent = new URL(report.src).hostname.replace(/^www\./, ''); } catch { a.hidden = true; } }
   if ($('chart').classList.contains('on')) fillChart();
 }
 const skyWords = () => sky.rain > .8 ? 'heavy rain' : sky.rain > .5 ? 'rain' : sky.rain > 0 ? 'light rain' : sky.cloud < .15 ? 'clear' : sky.cloud < .4 ? 'mostly clear' : sky.cloud < .7 ? 'part cloudy' : sky.cloud < .9 ? 'cloudy' : 'overcast';
-function useLive(r) {
-  applyWeather(r); const m = melb(new Date(r.t)); report.state = 'live'; report.src = r.url; report.note = `Modelled for Hobsons Bay, ${m.time}.`; try { localStorage.setItem('offing.wx', JSON.stringify({ at: Date.now(), r })); } catch {}
+let lastLive = null, asked = null; // the reading in use, and where and when we last asked
+function useLive(r, soft) {
+  applyWeather(r, soft); lastLive = r; report.state = 'live'; report.src = r.url; report.base = report.note = `Modelled near ${r.place}, ${melb(new Date(r.t)).time}.`;
 }
-function useTypical(why) { applyWeather(typical()); report.state = 'typical'; report.src = null; const n = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'Australia/Melbourne' }).format(new Date()); report.note = `${why} Sailing in typical ${n} conditions for this hour: ${compass(wx.dir)} ${wx.kn} kn.`; }
-async function lookUp(force) {
-  if (looking) return;
-  if (!force) try { const c = JSON.parse(localStorage.getItem('offing.wx') || 'null'); if (c && Date.now() - c.at < 40 * 6e4 && c.r?.t) { useLive(c.r); return showReport(); } } catch {}
-  looking = true; showReport(); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000); let why = 'Couldn’t reach the weather service.';
+function useTypical(why) { sea.live = null; applyWeather(typical()); report.state = 'typical'; report.src = null; const n = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'Australia/Melbourne' }).format(new Date()); report.note = `${why} Sailing in typical ${n} conditions for this hour: ${compass(wx.dir)} ${wx.kn} kn.`; }
+async function lookUp(force, soft) { // soft: a quiet refresh under way, so nothing jumps
+  if (looking) return; const X = org.x + st.x, Z = org.z + st.z;
+  if (!force) try { const c = JSON.parse(localStorage.getItem('offing.wx') || 'null'); if (c && Date.now() - c.at < 15 * 6e4 && hypot(c.x - X, c.z - Z) < 3000 && c.r?.t) { asked = { x: c.x, z: c.z, at: c.at, ok: true }; useLive(c.r); return showReport(); } } catch {}
+  looking = true; asked = { x: X, z: Z, at: Date.now(), ok: false }; if (!soft) showReport(); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000); let why = 'Couldn’t reach the weather service.';
   try {
-    const r = await fetch(WX_URL, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('weather ' + r.status);
-    const w = readCurrent(await r.json()); looking = false;
-    if (w) { if (opt.wmode === 'live') useLive(w); else try { localStorage.setItem('offing.wx', JSON.stringify({ at: Date.now(), r: w })); } catch {} if (playing && opt.wmode === 'live') say(`Live wind: ${compass(wx.dir)} ${wx.kn} knots.`, 5); return showReport(); }
+    const place = nearestPlace()[0], get = async u => { const r = await fetch(u, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('weather ' + r.status); return r.json(); };
+    const [a, b] = wxUrls(LAT0 - Z / MZ, LON0 + X / MX), [j, s] = await Promise.all([get(a), get(b).catch(() => null)]), w = readCurrent(j); looking = false; // no swell is no reason to lose the wind
+    if (w) {
+      w.place = place; w.swell = readSwell(s, X, Z); asked.ok = true; try { localStorage.setItem('offing.wx', JSON.stringify({ at: asked.at, x: X, z: Z, r: w })); } catch {}
+      if (opt.wmode === 'live') { const news = !soft || abs(w.kn - wx.kn) >= 3 || abs(wrap(w.dir * D - wx.dir)) > 20 * D; useLive(w, soft); if (playing && news) say(`${soft ? 'The wind is changing' : 'Live wind'}: ${compass(w.dir * D)} ${Math.round(w.kn)} knots.`, 5); }
+      return showReport();
+    }
     why = 'The weather service had no current reading.';
   } catch {}
   finally { clearTimeout(timer); looking = false; }
-  if (opt.wmode === 'live' && report.state !== 'live') useTypical(why); else if (report.state === 'live') report.note += ' No newer reading found.'; showReport();
+  if (report.state === 'live') report.note = report.base + ' No newer reading found.'; else if (opt.wmode === 'live' && !soft) useTypical(why); showReport();
+}
+function freshen() { // while sailing: every quarter hour, or once you are three kilometres on. A race keeps the wind it started with
+  if (opt.wmode !== 'live' || looking || race.on || !asked) return; const age = Date.now() - asked.at;
+  if (age > (asked.ok ? 15 : 5) * 6e4 || (age > 6e4 && hypot(org.x + st.x - asked.x, org.z + st.z - asked.z) > 3000)) lookUp(true, true);
 }
 
 /* ───────── sun, moon and cloud over Melbourne for the actual time ───────── */
@@ -1140,7 +1174,7 @@ function drawMap() { const w = mapC.clientWidth, h = mapC.clientHeight, q = min(
 }
 function fillChart() {
   const [n, d] = nearestPlace(); $('cP').textContent = `${latlon()}, ${d < 1500 ? 'off ' + n : `${(d / 1000).toFixed(d < 9950 ? 1 : 0)} km from ${n}`}`;
-  $('cW').textContent = windText(); $('cC').textContent = seaText(); $('cS').textContent = (opt.wmode === 'live' && sky.temp !== null ? Math.round(sky.temp) + '°, ' : '') + (opt.wmode === 'live' ? skyWords() : { morning: 'morning light', midday: 'midday sun', evening: 'evening light', grey: 'overcast' }[opt.sky]);
+  $('cW').textContent = windText(); $('cC').textContent = seaText(); $('cL').textContent = swellText(); $('cS').textContent = (opt.wmode === 'live' && sky.temp !== null ? Math.round(sky.temp) + '°, ' : '') + (opt.wmode === 'live' ? skyWords() : { morning: 'morning light', midday: 'midday sun', evening: 'evening light', grey: 'overcast' }[opt.sky]);
   const live = opt.wmode === 'live', w = $('wnote'); w.textContent = live ? (looking ? 'Looking up the weather on the bay…' : report.note + ' ') : 'Your own conditions. Switch to Live for the weather on the bay now.'; if (live && !looking && report.state === 'live' && report.src) { const a = document.createElement('a'); a.href = report.src; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; try { a.textContent = new URL(report.src).hostname.replace(/^www\./, ''); w.append(a); } catch {} }
   $('again').hidden = !live; $('again').disabled = looking; $('mine').hidden = live;
   document.querySelectorAll('.seg[data-k]').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(opt[s.dataset.k]) === b.dataset.v)));
@@ -1152,7 +1186,7 @@ function closeChart() { $('chart').classList.remove('on'); $('chart').setAttribu
   if (dirty.home) { $('fresh').blur(); } if (dirty.course) { setCourse(); newSail(); look.tx = look.ty = 0; if (race.on) say('You’re on the start line off Williamstown. Sail up through the yellow buoys to start.', 6); } }
 $('chartbtn').onclick = openChart; $('sail').onclick = closeChart; $('chart').onclick = e => { if (e.target === $('chart')) closeChart(); };
 document.querySelectorAll('.seg[data-k]').forEach(s => s.onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k, v = b.dataset.v; opt[k] = isNaN(v) ? v : +v; save(); dirty[k] = 1;
-  if (k === 'wmode') { if (v === 'live') { if (report.state === 'live') lookUp(); else { useTypical(''); lookUp(); } } else { opt.from = Math.round(wx.dir / D / 90) * 90 % 360; opt.wind = [6, 10, 15, 20].sort((a, b) => abs(a - wx.kn) - abs(b - wx.kn))[0]; rollWeather(); refreshSky(true); updateWaves(0, true); } } if (k === 'wind' || k === 'from') { rollWeather(); updateWaves(0, true); if (race.on) dirty.course = 1; } if (k === 'jib') st.furl = v === '1' ? 0 : 1; if (k === 'sky') refreshSky(true); if (k === 'hints' && +opt.hints) Object.assign(teach, { n: 0, helm: 0, sheet: 0, jsheet: 0, look: 0, wait: 0 }); fillChart(); chartTex.redraw(); });
+  if (k === 'wmode') { if (v === 'live') { if (report.state === 'live') { useLive(lastLive); lookUp(); } else { useTypical(''); lookUp(); } } else { opt.from = Math.round(wx.dir / D / 90) * 90 % 360; opt.wind = [6, 10, 15, 20].sort((a, b) => abs(a - wx.kn) - abs(b - wx.kn))[0]; rollWeather(); refreshSky(true); updateWaves(0, true); } } if (k === 'wind' || k === 'from') { rollWeather(); updateWaves(0, true); if (race.on) dirty.course = 1; } if (k === 'jib') st.furl = v === '1' ? 0 : 1; if (k === 'sky') refreshSky(true); if (k === 'hints' && +opt.hints) Object.assign(teach, { n: 0, helm: 0, sheet: 0, jsheet: 0, look: 0, wait: 0 }); fillChart(); chartTex.redraw(); });
 $('fresh').onclick = () => { opt.course = 'free'; setCourse(); moveTo(START.x, START.z); track.length = 0; newSail(true); dirty.course = 0; dirty.home = 1; setView('me'); fillChart(); chartTex.redraw(); };
 $('again').onclick = () => { lookUp(true); fillChart(); };
 
@@ -1160,9 +1194,9 @@ $('again').onclick = () => { lookUp(true); fillChart(); };
 let trackT = 0, playing = false, last = 0, slow = 0, fast = 0, target = null, fadeAcc = 0;
 function sim(dt) {
   if (helmKey.l || helmKey.r) st.helm = (helmKey.r - helmKey.l) * (opt.tiller ? 1 : 1); if (helmKey.i || helmKey.o) st.sheet = clamp(st.sheet + (helmKey.i - helmKey.o) * dt * .5, 0, 1); if (helmKey.ji || helmKey.jo) st.jsheet = clamp(st.jsheet + (helmKey.ji - helmKey.jo) * dt * .5, 0, 1);
-  bumped -= dt; updateWaves(dt); const s = wx.kn * KN * .85 * dt; gustOff.y -= s * 1; // gusts run downwind
+  bumped -= dt; driftWind(dt); updateWaves(dt); const s = wx.kn * KN * .85 * dt; gustOff.y -= s * 1; // gusts run downwind
   const n = max(1, Math.ceil(dt / .017)); for (let i = 0; i < n; i++) step(dt / n); recentre();
-  if ((trackT -= dt) < 0) { trackT = 10; if (playing) { track.push([org.x + st.x, org.z + st.z]); if (track.length > 900) track.splice(1, 1); } refreshSky(); chartTex.redraw(); }
+  if ((trackT -= dt) < 0) { trackT = 10; if (playing) { track.push([org.x + st.x, org.z + st.z]); if (track.length > 900) track.splice(1, 1); freshen(); } refreshSky(); chartTex.redraw(); }
   sailOthers(dt); target = runRace(dt); if (playing) coach(dt);
 }
 function pose(dt) {
@@ -1203,7 +1237,7 @@ $('go').onclick = () => { startSound(); playing = true; track.length = 0; $('sta
 window.claude?.hot?.snapshot?.(() => ({ wx: { ...wx }, org: { ...org }, playing, st: { x: st.x, z: st.z, psi: st.psi, u: st.u, sheet: st.sheet, dist: st.dist, top: st.top, jsheet: st.jsheet } }));
 const revive = d => { if (!d?.st) return; Object.assign(wx, d.wx); Object.assign(st, d.st); if (d.org) Object.assign(org, d.org); refreshSky(true); cellKey = ''; redraw(); if (d.playing) { playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(revive) : revive(window.claude?.hot?.data);
-window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
+window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
 </script>
 </body>
 </html>
