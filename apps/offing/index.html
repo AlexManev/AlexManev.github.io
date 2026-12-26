@@ -1193,7 +1193,7 @@ $('again').onclick = () => { lookUp(true); fillChart(); };
 /* ───────── main loop ───────── */
 let trackT = 0, playing = false, last = 0, slow = 0, fast = 0, target = null, fadeAcc = 0;
 function sim(dt) {
-  if (helmKey.l || helmKey.r) st.helm = (helmKey.r - helmKey.l) * (opt.tiller ? 1 : 1); if (helmKey.i || helmKey.o) st.sheet = clamp(st.sheet + (helmKey.i - helmKey.o) * dt * .5, 0, 1); if (helmKey.ji || helmKey.jo) st.jsheet = clamp(st.jsheet + (helmKey.ji - helmKey.jo) * dt * .5, 0, 1);
+  if (helmKey.l || helmKey.r) st.helm = (helmKey.r - helmKey.l) * (opt.tiller ? -1 : 1); if (helmKey.i || helmKey.o) st.sheet = clamp(st.sheet + (helmKey.i - helmKey.o) * dt * .5, 0, 1); if (helmKey.ji || helmKey.jo) st.jsheet = clamp(st.jsheet + (helmKey.ji - helmKey.jo) * dt * .5, 0, 1);
   bumped -= dt; driftWind(dt); updateWaves(dt); const s = wx.kn * KN * .85 * dt; gustOff.y -= s * 1; // gusts run downwind
   const n = max(1, Math.ceil(dt / .017)); for (let i = 0; i < n; i++) step(dt / n); recentre();
   if ((trackT -= dt) < 0) { trackT = 10; if (playing) { track.push([org.x + st.x, org.z + st.z]); if (track.length > 900) track.splice(1, 1); freshen(); } refreshSky(); chartTex.redraw(); }
