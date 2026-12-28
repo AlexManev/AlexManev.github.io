@@ -8,6 +8,14 @@
   },
   "apps": [
     {
+      "title": "Ghost Terrace",
+      "description": "An isometric kung fu arena game: tap to leap, drag to run, and cut down rivals with long lines of sword light as they land, in a two-minute brawl with ranks to climb or a one-life gauntlet of endless waves.",
+      "path": "apps/ghost-terrace/",
+      "tags": ["game", "kung fu", "wuxia", "martial arts", "arena", "brawler", "action", "sword"],
+      "emoji": "👻",
+      "hue": 172
+    },
+    {
       "title": "Offing",
       "description": "A first-person 3D sailing game on Port Phillip, Melbourne: sit in the cockpit of a Seaway 25, steer with the tiller, trim the main and jib with two ropes, then free sail the bay or race around the buoys in live wind and swell.",
       "path": "apps/offing/",
