@@ -104,7 +104,7 @@ const mobXp=l=>10+4*l,need=l=>round(mobXp(l)*(5.5+1.5*l));       // 7 equal kill
 const mobHp=l=>power(l)*3*(1+.032*l),mobDmg=l=>life(l)*.14*(1+.022*l);
 const gap=d=>clamp(1+.06*d,.4,1.6);                                // damage swing per level of difference
 const xpGap=d=>d<-4?max(.1,1+.15*(d+4)):min(1.5,1+.05*max(0,d));   // hunting far below your level pays little
-const rankNeed=(r,i)=>round((i?12:40)*(r+1)**1.5),MAXRANK=9;
+const rankNeed=(r,i)=>round((i&&CLS[save.cls].sk[i-1].cd?12:40)*(r+1)**1.5),MAXRANK=9;
 const upCost=n=>({sil:round(60*(n+1)**1.75),sh:n<4?0:n-3}),MAXUP=12;
 const potCost=l=>8+2*l;
 
@@ -118,7 +118,7 @@ const CLS={
   sk:[{nm:'Quake',k:'slam',lv:1,cd:5,cost:28,m:1.4,r:3,d:'Slam the ground and stun everyone near'},{nm:'Iron skin',k:'guard',lv:12,cd:14,cost:20,m:0,d:'Take half damage and mend for 6 seconds'}],
   ult:{nm:'Titan',d:'Grow huge and hit far harder'},pal:{robe:'#3f6fa5',trim:'#e6e2d2',dark:'#294b74',hair:'#17151c',glow:'#8fd0ff'}},
  archer:{nm:'Archer',note:'Longbow',about:'The longest reach. Thin, precise shots, so aim well and keep your distance.',wp:'bow',len:9.5,w:.42,dmg:1,shots:1,hp:.85,def:1,spd:5.2,leap:6.8,cost:12,main:'agi',
-  sk:[{nm:'Scatter',k:'fan',lv:1,cd:4,cost:24,m:.85,auto:1,d:'Loose five arrows at the nearest enemy'},{nm:'Rain',k:'rain',lv:12,cd:8,cost:30,m:.75,r:2.4,d:'Call arrows down on one spot'}],
+  sk:[{nm:'Scatter',k:'fan',lv:1,cd:0,cost:12,m:.7,auto:1,d:'Loose five arrows at the nearest enemy'},{nm:'Rain',k:'rain',lv:12,cd:8,cost:30,m:.75,r:2.4,d:'Call arrows down on one spot'}],
   ult:{nm:'Skywalk',d:'Float where nothing can hit you'},pal:{robe:'#4b8a4c',trim:'#f3e6b8',dark:'#2f5e34',hair:'#3a2418',glow:'#c9ff8a'}},
  taoist:{nm:'Taoist',note:'Spirit staff',about:'Fire bolts and blasts from afar, and the only path that heals. Fragile up close.',wp:'staff',len:7.2,w:.6,dmg:1.1,shots:1,hp:.8,def:1.05,spd:4.8,leap:6.2,cost:15,main:'spi',
   sk:[{nm:'Fire',k:'blast',lv:1,cd:4,cost:28,m:1.9,r:2.3,d:'Burst a circle of ground into flame'},{nm:'Mend',k:'heal',lv:12,cd:12,cost:30,m:0,d:'Heal over a third of your health'}],
@@ -264,7 +264,7 @@ function skill(i,v,d){const e=P,k=CLS[save.cls].sk[i],cost=k.cost*(has(30)?.75:1
  else if(k.k==='dash'){e.st='dash';e.t=0;e.inv=max(e.inv,.35);e.wh=new Set();e.ds={v,q,spd:k.len/.26};sfx('whirl',e)}
  else if(k.k==='guard'){e.guard=6;prof(2);prof(2);sfx('gong');parts.push({r:1,x:e.x,y:e.y,z:.4,t:0,l:.5,s:2,col:'#8fd0ff'})}
  else if(k.k==='heal'){prof(2);prof(2);heal(e.max*(.36+.02*C.rk[2]))}
- else if(k.k==='fan'){e.st='slash';e.t=0;e.wind=.05;e.fired=9;for(let j=-2;j<=2;j++)fire(e,e.face+j*.2,q);prof(1)}
+ else if(k.k==='fan'){e.st='slash';e.t=0;e.wind=.05;e.fired=9;const hit=new Set();for(let j=-2;j<=2;j++){fire(e,e.face+j*.2,q);waves[waves.length-1].hit=hit}e.scd=.34}
  else if(k.k==='rain'){e.st='slash';e.t=0;e.wind=.05;e.fired=9;blasts.push({x,y,r:k.r,t:0,at:.3,n:4,q,col:'#c9ff8a',rain:1});sfx('slash',e)}
  else{e.st='slash';e.t=0;e.wind=.05;e.fired=9;blasts.push({x,y,r:k.r,t:0,at:.32,n:1,q,col:'#ff8a3a'});sfx('slash',e)}}
 function ultimate(){if(C.lv<5){note('Opens at level 5');return}if(P.ult<100||P.fury>0||!alive(P))return;P.ult=0;P.fury=7+(has(50)?3:0);P.zap=0;call(CLS[save.cls].ult.nm);sfx('fury',P);shake=6;buzz(40);burst(P.x,P.y,.8,'#ffc640',26,4)}
@@ -302,7 +302,7 @@ const act=e=>e.st==='idle'||e.st==='run'||e.st==='hurt'||(e.st==='slash'&&e.fire
 function nearest(e,m){let b=null;for(const o of ents)if(foe(e,o)){const d=hypot(o.x-e.x,o.y-e.y)||.01;if(d<m){m=d;b=o}}if(!b)return null;const l=b.st==='run'&&b.mv?b.s.spd*m/22:0,x=b.x+(l?b.mv[0]*l:0)-e.x,y=b.y+(l?b.mv[1]*l:0)-e.y,d=hypot(x,y)||.01;return[x/d,y/d]}
 function control(dt){const e=P,q=input.q;if(!q)return;if(!alive(e)){input.q=null;return}q.l-=dt;if(!act(e)){if(q.l<0&&!air(e))input.q=null;return}
  const m=input.mv,v=q.v||(m?[m[0],m[1]]:[cos(e.face),sin(e.face)]),L=hypot(...v)||1,u=[v[0]/L,v[1]/L];
- if(q.a==='leap'){input.q=null;leap(e,q.x,q.y)}else if(q.a==='atk'){if(e.scd>0){if(q.l<0)input.q=null;return}input.q=null;if(slash(e,atan2(u[1],u[0]),.055)){e.scd=cyc()?.2:save.cls==='warrior'?.46:.34;hintDone(1)}else note('Out of breath')}else{input.q=null;const k=CLS[save.cls].sk[q.a],o=k.auto&&nearest(e,e.s.len);skill(q.a,o||u,q.d||4)}}
+ if(q.a==='leap'){input.q=null;leap(e,q.x,q.y)}else if(q.a==='atk'){if(e.scd>0){if(q.l<0)input.q=null;return}input.q=null;if(slash(e,atan2(u[1],u[0]),.055)){e.scd=cyc()?.2:save.cls==='warrior'?.46:.34;hintDone(1)}else note('Out of breath')}else{const k=CLS[save.cls].sk[q.a];if(!k.cd&&e.scd>0){if(q.l<0)input.q=null;return}input.q=null;const o=k.auto&&nearest(e,e.s.len);skill(q.a,o||u,q.d||4)}}
 function step(dt){time+=dt;arrive-=dt;mended-=dt;if(!P)return;control(dt);const e0=P;
  if(alive(P)){let danger=ents.some(o=>o.mob&&o.ag>0&&alive(o)&&hypot(o.x-P.x,o.y-P.y)<9);if(!danger||P.guard>0)P.hp=min(P.max,P.hp+P.max*dt*(P.guard>0?.04:zone.town?.3:.016))}
  else if(deadT>0&&(deadT-=dt)<=0)fallen();
@@ -508,7 +508,7 @@ function pads(){const K=CLS[save.cls],f=(id,k,nm)=>$(id).lastElementChild.innerH
 let hudT=0;function hud(now){if(!P||!C)return;const s=(i,v)=>$(i).style.transform=`scaleX(${clamp(v,0,1)})`,t=(i,v)=>{const e=$(i);if(e.textContent!==String(v))e.textContent=v};
  s('hp',P.hp/P.max);t('hpT',`${Math.ceil(P.hp)} / ${P.max}`);s('sta',P.sta/100);t('lv',C.lv);$('ptsN').hidden=!C.pts;t('ptsN',C.pts);t('purse',`${C.sil} silver${C.sh?`, ${C.sh} ${C.sh===1?'shard':'shards'}`:''}`);t('potN',C.pot);t('zn',zone.nm);t('zl',zone.town?'Safe':`Lv ${zone.lo} to ${zone.hi}`);
  const n=need(C.lv);s('xp',C.lv>=CAP?1:C.xp/n);t('xpT',C.lv>=CAP?'Level 60. The city knows your name.':`${C.xp} / ${n} (${floor(C.xp/n*100)}%)`);const b=target();$('bty').hidden=!b;if(b)t('bty',`Bounty: ${b.m.nm} ${b.b.n} of ${b.need}`);
- const K=CLS[save.cls],y=(i,v)=>$(i).firstElementChild.style.transform=`scaleY(${clamp(v,0,1)})`,dim=(i,v)=>$(i).classList.toggle('dim',v);K.sk.forEach((k,i)=>{y('b'+(i+1),P.cd[i]/k.cd);dim('b'+(i+1),C.lv<k.lv||P.sta<k.cost*(has(30)?.75:1))});dim('bA',P.sta<P.s.cost);y('bX',1-P.ult/100);dim('bX',P.ult<100&&!(P.fury>0));$('bX').classList.toggle('ready',P.ult>=100);y('bP',mended/5);dim('bP',!C.pot);
+ const K=CLS[save.cls],y=(i,v)=>$(i).firstElementChild.style.transform=`scaleY(${clamp(v,0,1)})`,dim=(i,v)=>$(i).classList.toggle('dim',v);K.sk.forEach((k,i)=>{y('b'+(i+1),P.cd[i]/(k.cd||1));dim('b'+(i+1),C.lv<k.lv||P.sta<k.cost*(has(30)?.75:1))});dim('bA',P.sta<P.s.cost);y('bX',1-P.ult/100);dim('bX',P.ult<100&&!(P.fury>0));$('bX').classList.toggle('ready',P.ult>=100);y('bP',mended/5);dim('bP',!C.pot);
  const p=npcs.find(n=>hypot(n.x-P.x,n.y-P.y)<2.2);$('talk').hidden=!p;if(p){t('talk','Talk to '+p.nm);$('talk').onclick=()=>open(p.id0)}}
 
 /* ---------- title screen ---------- */
