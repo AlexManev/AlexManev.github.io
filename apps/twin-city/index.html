@@ -118,7 +118,7 @@ const CLS={
   sk:[{nm:'Quake',k:'slam',lv:1,cd:5,cost:28,m:1.4,r:3,d:'Slam the ground and stun everyone near'},{nm:'Iron skin',k:'guard',lv:12,cd:14,cost:20,m:0,d:'Take half damage and mend for 6 seconds'}],
   ult:{nm:'Titan',d:'Grow huge and hit far harder'},pal:{robe:'#3f6fa5',trim:'#e6e2d2',dark:'#294b74',hair:'#17151c',glow:'#8fd0ff'}},
  archer:{nm:'Archer',note:'Longbow',about:'The longest reach. Thin, precise shots, so aim well and keep your distance.',wp:'bow',len:9.5,w:.42,dmg:1,shots:1,hp:.85,def:1,spd:5.2,leap:6.8,cost:12,main:'agi',
-  sk:[{nm:'Scatter',k:'fan',lv:1,cd:4,cost:24,m:.85,auto:1,d:'Loose five arrows at the nearest enemy. Drag to aim it yourself'},{nm:'Rain',k:'rain',lv:12,cd:8,cost:30,m:.75,r:2.4,d:'Call arrows down on one spot'}],
+  sk:[{nm:'Scatter',k:'fan',lv:1,cd:4,cost:24,m:.85,auto:1,d:'Loose five arrows at the nearest enemy'},{nm:'Rain',k:'rain',lv:12,cd:8,cost:30,m:.75,r:2.4,d:'Call arrows down on one spot'}],
   ult:{nm:'Skywalk',d:'Float where nothing can hit you'},pal:{robe:'#4b8a4c',trim:'#f3e6b8',dark:'#2f5e34',hair:'#3a2418',glow:'#c9ff8a'}},
  taoist:{nm:'Taoist',note:'Spirit staff',about:'Fire bolts and blasts from afar, and the only path that heals. Fragile up close.',wp:'staff',len:7.2,w:.6,dmg:1.1,shots:1,hp:.8,def:1.05,spd:4.8,leap:6.2,cost:15,main:'spi',
   sk:[{nm:'Fire',k:'blast',lv:1,cd:4,cost:28,m:1.9,r:2.3,d:'Burst a circle of ground into flame'},{nm:'Mend',k:'heal',lv:12,cd:12,cost:30,m:0,d:'Heal over a third of your health'}],
@@ -298,11 +298,11 @@ function think(e,dt){e.th-=dt;e.ag-=dt;if(e.st!=='idle'&&e.st!=='run'){e.mv=null
 
 /* ---------- step ---------- */
 const act=e=>e.st==='idle'||e.st==='run'||e.st==='hurt'||(e.st==='slash'&&e.fired>=e.s.shots&&e.t>e.wind+.08)||(e.st==='whirl'&&e.fired&&e.t>.36);
-// only skills marked auto find their own target, and only on a tap; dragging still aims by hand
-function nearest(e,m){let b=null;for(const o of ents)if(foe(e,o)){const d=hypot(o.x-e.x,o.y-e.y)||.01;if(d<m){m=d;b={x:o.x,y:o.y,d}}}return b}
+// skills marked auto always find the nearest enemy, leading it a little if it is walking
+function nearest(e,m){let b=null;for(const o of ents)if(foe(e,o)){const d=hypot(o.x-e.x,o.y-e.y)||.01;if(d<m){m=d;b=o}}if(!b)return null;const l=b.st==='run'&&b.mv?b.s.spd*m/22:0,x=b.x+(l?b.mv[0]*l:0)-e.x,y=b.y+(l?b.mv[1]*l:0)-e.y,d=hypot(x,y)||.01;return[x/d,y/d]}
 function control(dt){const e=P,q=input.q;if(!q)return;if(!alive(e)){input.q=null;return}q.l-=dt;if(!act(e)){if(q.l<0&&!air(e))input.q=null;return}
  const m=input.mv,v=q.v||(m?[m[0],m[1]]:[cos(e.face),sin(e.face)]),L=hypot(...v)||1,u=[v[0]/L,v[1]/L];
- if(q.a==='leap'){input.q=null;leap(e,q.x,q.y)}else if(q.a==='atk'){if(e.scd>0){if(q.l<0)input.q=null;return}input.q=null;if(slash(e,atan2(u[1],u[0]),.055)){e.scd=cyc()?.2:save.cls==='warrior'?.46:.34;hintDone(1)}else note('Out of breath')}else{input.q=null;const k=CLS[save.cls].sk[q.a],o=k.auto&&!q.v&&nearest(e,e.s.len);skill(q.a,o?[(o.x-e.x)/o.d,(o.y-e.y)/o.d]:u,q.d||4)}}
+ if(q.a==='leap'){input.q=null;leap(e,q.x,q.y)}else if(q.a==='atk'){if(e.scd>0){if(q.l<0)input.q=null;return}input.q=null;if(slash(e,atan2(u[1],u[0]),.055)){e.scd=cyc()?.2:save.cls==='warrior'?.46:.34;hintDone(1)}else note('Out of breath')}else{input.q=null;const k=CLS[save.cls].sk[q.a],o=k.auto&&nearest(e,e.s.len);skill(q.a,o||u,q.d||4)}}
 function step(dt){time+=dt;arrive-=dt;mended-=dt;if(!P)return;control(dt);const e0=P;
  if(alive(P)){let danger=ents.some(o=>o.mob&&o.ag>0&&alive(o)&&hypot(o.x-P.x,o.y-P.y)<9);if(!danger||P.guard>0)P.hp=min(P.max,P.hp+P.max*dt*(P.guard>0?.04:zone.town?.3:.016))}
  else if(deadT>0&&(deadT-=dt)<=0)fallen();
@@ -469,7 +469,7 @@ const lift=e=>{const p=ptr.get(e.pointerId);if(!p)return;ptr.delete(e.pointerId)
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);addEventListener('contextmenu',e=>e.preventDefault());
 for(const t of['touchstart','touchmove','touchend'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());
 for(const[id,a]of[['bA','atk'],['b1',0],['b2',1]]){const b=$(id);let s=null;b.addEventListener('pointerdown',e=>{audio();e.preventDefault();b.setPointerCapture(e.pointerId);s={x:e.clientX,y:e.clientY};b.classList.add('on')});
- b.addEventListener('pointermove',e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y,d=hypot(dx,dy);input.aim=d>16?toDir(dx,dy):null;input.act=a;input.aimD=clamp(1.5+(d-16)*.075,1.5,6.5)});
+ b.addEventListener('pointermove',e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y,d=hypot(dx,dy);input.aim=d>16&&!(a!=='atk'&&CLS[save.cls].sk[a].auto)?toDir(dx,dy):null;input.act=a;input.aimD=clamp(1.5+(d-16)*.075,1.5,6.5)});
  const up=e=>{if(!s)return;s=null;b.classList.remove('on');if(e.type==='pointerup'&&playing())input.q={a,v:input.aim,d:input.aim?input.aimD:4,l:.35};input.aim=null};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}
 $('bX').addEventListener('pointerdown',e=>{audio();e.preventDefault();if(playing())ultimate()});$('bP').addEventListener('pointerdown',e=>{audio();e.preventDefault();if(playing())potion()});addEventListener('pointerup',audio);
 function keyMove(){const x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);input.mv=x||y?toDir(x,y*.6):null}
