@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <button class="big alt" id="goG">Gauntlet<small id="gbest">One life against endless waves.</small></button></div>
 </div>
 <div id="pbox" class="sheet" hidden><div class="card"><h2>Paused</h2>
-  <p>Tap the floor to leap. Drag to run. Tap Slash to cut at the nearest rival, or drag it to aim.</p><p>Nobody can be hit in mid-air, so cut as they land.</p>
+  <p>Tap the floor to leap. Drag to run. Drag Slash to aim and let go to cut. A quick tap cuts the way you are facing.</p><p>Nobody can be hit in mid-air, so cut as they land.</p>
   <button class="big" id="resume">Keep fighting</button><button class="ghost" id="quit">Leave the terrace</button></div></div>
 <div id="over" class="sheet" hidden><div class="card"><h2 id="oh"></h2><p id="op"></p><div id="rows"></div>
   <button class="big" id="again">Fight again</button><button class="ghost" id="back">Change fighter</button></div></div>
@@ -205,7 +205,6 @@ const petals=Array.from({length:22},()=>({x:random(),y:random(),s:R(2,4.5),v:R(.
 function spawn(o){const s=STY[o.sty],e=Object.assign({id:++uid,x:11,y:11,z:0,face:R(0,TAU),st:'idle',t:0,run:0,sta:100,xp:0,fury:0,pts:0,falls:0,inv:0,flash:0,land:0,wcd:0,scd:0,size:1,team:uid,s,trail:[],tail:Array.from({length:6},()=>null),hist:[]},o);e.max=e.hp=o.hpx?o.hpx:s.hp;e.z=gz(e.x,e.y);
  if(o.ai)e.brain={th:R(.2,1),tg:null,tgT:0,mv:null,seen:new Set(),d:o.ai};ents.push(e);return e}
 const alive=e=>e.st!=='dead',air=e=>e.st==='leap',foe=(a,b)=>a!==b&&a.team!==b.team&&alive(b);
-const near=(e,q=99)=>{let b=null,m=q;for(const o of ents)if(foe(e,o)){const d=hypot(o.x-e.x,o.y-e.y);if(d<m){m=d;b=o}}return b};
 const edge=()=>{const a=R(0,TAU);return{x:11+cos(a)*6,y:11+sin(a)*6}};
 function rivals(n,d){const nm=[...NAMES].sort(()=>random()-.5),ks=Object.keys(STY);for(let i=0;i<n;i++){const a=TAU*(i+1)/(n+1)+.8;spawn({name:nm[i],sty:ks[(i+floor(random()*2))%3],pal:RPAL[i%5],hat:i%5===1||i%5===3,ai:clamp(d+R(-.1,.12),.02,1),x:11+cos(a)*5.5,y:11+sin(a)*5.5})}}
 function reset(){ents=[];waves=[];parts=[];nums=[];decals=[];gourds=[];P=null;leader=null;ending=stop=slow=shake=combo=0;gT=6;input.mv=null;input.aim=null;stick=null}
@@ -269,7 +268,7 @@ function think(e,dt){const b=e.brain,d=b.d;b.th-=dt;b.tgT-=dt;if(e.st!=='idle'&&
 
 /* ---------- step ---------- */
 const act=e=>e.st==='idle'||e.st==='run'||(e===P&&((e.st==='slash'&&e.fired&&e.t>e.wind+.1)||(e.st==='hurt')||(e.st==='whirl'&&e.t>.34)));
-function control(dt){const e=P,q=input.q;if(!alive(e)){input.q=null;return}if(q){q.l-=dt;if(act(e)){input.q=null;if(q.a==='leap')leap(e,q.x,q.y);else if(q.a==='slash'){if(e.scd>0){input.q=q}else{let x,y;if(q.v){x=e.x+q.v[0];y=e.y+q.v[1]}else{let o=q.o&&foe(e,q.o)?q.o:near(e,e.s.len+1.6);if(o){x=air(o)?o.lp.x1:o.x+(o.vx||0)*.1;y=air(o)?o.lp.y1:o.y+(o.vy||0)*.1}else{const m=input.mv;x=e.x+(m?m[0]:cos(e.face));y=e.y+(m?m[1]:sin(e.face))}}
+function control(dt){const e=P,q=input.q;if(!alive(e)){input.q=null;return}if(q){q.l-=dt;if(act(e)){input.q=null;if(q.a==='leap')leap(e,q.x,q.y);else if(q.a==='slash'){if(e.scd>0){input.q=q}else{let x,y;if(q.v){x=e.x+q.v[0];y=e.y+q.v[1]}else{const m=input.mv;x=e.x+(m?m[0]:cos(e.face));y=e.y+(m?m[1]:sin(e.face))}
    if(slash(e,x,y,.055)){e.scd=e.fury>0?.25:.3;hintDone(1)}else{nums.push({x:e.x,y:e.y,z:e.z+1.8,t:0,s:'Out of breath',k:1})}}}else if(q.a==='whirl')whirl(e)}else if(q.l<0&&!air(e))input.q=null}}
 function step(dt){time+=dt;
  if(mode==='brawl'&&!ending){const o=clock;clock-=dt;if(clock<10&&floor(o)!==floor(clock)&&clock>0)sfx('tick');if(clock<=0){clock=0;ending=1.7;slow=1;call('Time');sfx('gong')}}
@@ -363,7 +362,7 @@ function draw(){const mx=calm?0:shake;let ox=R(-1,1)*mx,oy=R(-1,1)*mx;c.setTrans
  for(const d of decals)onFloor(d.x,d.y,gz(d.x,d.y),()=>{c.globalAlpha=clamp((12-d.t)/4,0,1)*.72*min(1,d.t*8);c.fillStyle='#a11d14';c.rotate(d.a);c.beginPath();for(const[x,y,r]of d.b){c.moveTo(x+r,y);c.arc(x,y,r,0,TAU)}c.fill()});
  for(const e of ents){if(!alive(e)&&e.t>.7)continue;const f=gz(e.x,e.y),k=clamp(1-(e.z-f)*.28,.4,1);c.globalAlpha=.5*k;c.fillStyle='#0a0506';c.beginPath();c.ellipse(isoX(e.x,e.y),isoY(e.x,e.y,f),17*k*e.size,8.5*k*e.size,0,0,TAU);c.fill();c.globalAlpha=1;
   if(!alive(e))continue;const thr=P&&e!==P&&foe(e,P);
-  if(e===P)onFloor(e.x,e.y,f,()=>{c.strokeStyle='#9ff0e2';c.globalAlpha=.75;c.lineWidth=.05;c.beginPath();c.arc(0,0,.5,0,TAU);c.stroke()});
+  if(e===P)onFloor(e.x,e.y,f,()=>{c.strokeStyle='#9ff0e2';c.globalAlpha=.75;c.lineWidth=.05;c.beginPath();c.arc(0,0,.5,0,TAU);c.stroke();if(!input.aim){c.rotate(input.mv?atan2(input.mv[1],input.mv[0]):e.face);c.fillStyle='#9ff0e2';c.beginPath();c.moveTo(1,0);c.lineTo(.64,-.2);c.lineTo(.64,.2);c.fill()}});
   if(e.st==='slash'&&!e.fired&&e.wind>.1)onFloor(e.x,e.y,f,()=>{const q=e.t/e.wind;c.rotate(e.face);c.fillStyle=thr?'#ff3b22':'#ffd9b0';c.globalAlpha=thr?.22:.1;c.fillRect(.3,-e.s.w,e.s.len,e.s.w*2);c.globalAlpha=thr?.42:.15;c.fillRect(.3,-e.s.w,e.s.len*q,e.s.w*2)});
   if((e.st==='whirl'||e.st==='strike')&&!e.fired&&e.wind>.1)onFloor(e.x,e.y,f,()=>{const q=e.t/e.wind,r=e.st==='whirl'?2.5:1.6,a=e.st==='whirl'?Math.PI:.95;c.rotate(e.face);c.fillStyle=thr?'#ff3b22':'#ffd9b0';for(const[s,al]of[[1,.2],[q,.34]]){c.globalAlpha=al;c.beginPath();c.moveTo(0,0);c.arc(0,0,r*s,-a,a);c.fill()}});
   if(e.st==='leap'){const L=e.lp,q=e.t/L.dur;onFloor(L.x1,L.y1,L.z1,()=>{c.globalAlpha=.35+.6*q;c.strokeStyle=e===P?'#ffffff':thr?e.pal.glow:'#e9d8c4';c.lineWidth=.07;c.beginPath();c.arc(0,0,lerp(1.15,.42,q),0,TAU);c.stroke()})}}
@@ -404,7 +403,7 @@ const toWorld=(x,y)=>{const X=(x-cam.tx)/Z,Y=(y-cam.ty)/Z+.34*39;return[(X/32+Y/
 const toDir=(x,y)=>{const a=x/32+y/16,b=y/16-x/32,m=hypot(a,b)||1;return[a/m,b/m]};
 const playing=()=>P&&!paused&&!ending;
 function at(x,y){let b=null,m=30*Z;for(const e of ents)if(foe(P,e)){const d=hypot(isoX(e.x,e.y)*Z+cam.tx-x,(isoY(e.x,e.y,e.z)-26)*Z+cam.ty-y);if(d<m){m=d;b=e}}return b}
-function tap(x,y){const o=at(x,y);if(o&&hypot(o.x-P.x,o.y-P.y)<P.s.len+1.2)input.q={a:'slash',o,l:.3};else{const w=toWorld(x,y);input.q={a:'leap',x:w[0],y:w[1],l:.35};hintDone(0)}}
+function tap(x,y){const o=at(x,y);if(o&&hypot(o.x-P.x,o.y-P.y)<P.s.len+1.2)input.q={a:'slash',v:[o.x-P.x,o.y-P.y],l:.3};else{const w=toWorld(x,y);input.q={a:'leap',x:w[0],y:w[1],l:.35};hintDone(0)}}
 cv.addEventListener('pointerdown',e=>{audio();if(!playing())return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){ }if(e.button===2){const w=toWorld(e.clientX,e.clientY);input.q={a:'slash',v:[w[0]-P.x,w[1]-P.y],l:.3};return}ptr.set(e.pointerId,{x0:e.clientX,y0:e.clientY,t:performance.now()})});
 cv.addEventListener('pointermove',e=>{mouse=[e.clientX,e.clientY];const p=ptr.get(e.pointerId);if(!p)return;let dx=e.clientX-p.x0,dy=e.clientY-p.y0,d=hypot(dx,dy);if(!p.drag&&d>13&&(!stick)){p.drag=1;stick={x0:p.x0,y0:p.y0,kx:0,ky:0,id:e.pointerId}}if(p.drag&&stick){if(d>62){stick.x0+=dx*(1-62/d);stick.y0+=dy*(1-62/d);p.x0=stick.x0;p.y0=stick.y0;dx*=62/d;dy*=62/d;d=62}const w=toDir(dx,dy),m=min(1,d/38),k=min(1,46/(d||1));stick.kx=stick.x0+dx*k;stick.ky=stick.y0+dy*k;input.mv=[w[0]*m,w[1]*m]}});
 const lift=e=>{const p=ptr.get(e.pointerId);if(!p)return;ptr.delete(e.pointerId);if(p.drag){stick=null;input.mv=null}else if(e.type==='pointerup'&&playing()&&performance.now()-p.t<600)tap(e.clientX,e.clientY)};
@@ -420,7 +419,7 @@ addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;if(P&&!stick)keyMove()}
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;input.mv=null;stick=null;ptr.clear()});
 
 /* ---------- hints, menus ---------- */
-let hintStep=9,hintT=0;const HINTS=['Tap the floor to leap there','Tap Slash to cut at the nearest rival','No one can be hit in mid-air. Cut as they land.','Drag anywhere to run'];
+let hintStep=9,hintT=0;const HINTS=['Tap the floor to leap there','Drag Slash to aim, then let go to cut','No one can be hit in mid-air. Cut as they land.','Drag anywhere to run'];
 function hint(){const h=$('hint');h.hidden=hintStep>3;if(hintStep<=3)h.textContent=HINTS[hintStep]}
 function hintDone(i){if(i!==hintStep)return;hintStep++;hintT=0;if(hintStep>3){save.seen=1;store()}hint()}
 function menuText(){$('rk').textContent=`${RANKS[save.rank]}, rank ${save.rank+1} of ${RANKS.length}`;$('gbest').textContent=save.best?`One life, endless waves. Your best: wave ${save.best}.`:'One life against endless waves.'}
@@ -452,6 +451,6 @@ function tick(raw){let dt=raw;
  music()}
 document.fonts&&document.fonts.load('22px "Potta One"').catch(()=>{});
 attract();requestAnimationFrame(frame);
-if(location.hash==='#dev')window.G={tick,step,wv:()=>waves,setMode:v=>ending=v,near,control,start,input,ents:()=>ents,P:()=>P,save,set:o=>{if('clock'in o)clock=o.clock},cam,toWorld,scr:e=>[isoX(e.x,e.y)*Z+cam.tx,isoY(e.x,e.y,e.z)*Z+cam.ty],st:()=>({mode,clock,wave,ending,W,H,Z})};
+if(location.hash==='#dev')window.G={tick,step,wv:()=>waves,setMode:v=>ending=v,control,start,input,ents:()=>ents,P:()=>P,save,set:o=>{if('clock'in o)clock=o.clock},cam,toWorld,scr:e=>[isoX(e.x,e.y)*Z+cam.tx,isoY(e.x,e.y,e.z)*Z+cam.ty],st:()=>({mode,clock,wave,ending,W,H,Z})};
 }
 </script></body></html>
