@@ -8,6 +8,14 @@
   },
   "apps": [
     {
+      "title": "Twin City",
+      "description": "A martial arts levelling game: choose Trojan, Warrior, Archer or Taoist, set out from Twin City into five wilds, and grow from level 1 to 60 by hunting, filling bounties and forging better gear.",
+      "path": "apps/twin-city/",
+      "tags": ["game", "rpg", "leveling", "levelling", "martial arts", "trojan", "warrior", "archer", "taoist", "action", "grind"],
+      "emoji": "🏯",
+      "hue": 230
+    },
+    {
       "title": "Ghost Terrace",
       "description": "An isometric kung fu arena game: tap to leap, drag to run, and cut down rivals with long lines of sword light as they land, in a two-minute brawl with ranks to climb or a one-life gauntlet of endless waves.",
       "path": "apps/ghost-terrace/",
