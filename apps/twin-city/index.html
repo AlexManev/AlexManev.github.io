@@ -238,7 +238,7 @@ const GATES=[[1,45.8,29.2],[2,21.8,46.2],[3,4.6,18.8],[4,4.6,31.4],[5,6.2,10.9],
 const cloth=[['#6b3a2a','#e9b44c','#42231a'],['#3f8f6a','#f4eddd','#285f46'],['#a8457a','#ffe0b0','#6e2a4e'],['#3f5f9a','#e6e2d2','#294070'],['#8f8a7c','#5a3a2a','#625e54'],['#b5372a','#f0c05a','#7c2219']];
 // name, x, y, what they do, clothing, facing, what they say
 const FOLK=[['Conductress','go',24.4,35.6,2,.4],['Blacksmith','smith',31.4,20.9,0,1.4],['Pharmacist','herb',35.6,21.4,1,1.6],['Armorer','tailor',22,21.8,3,1],['Artisan Wind','smith',24.6,20.9,4,1.4],['Druggist','herb',21.4,33.4,1,.2],
- ['Warehouseman','',19.4,22.2,4,.9,'Everything you own travels with you, so my shelves stay empty. Lucky me.'],['Storekeeper','',26.2,19.4,0,1.2,'Silver runs dry fast. Bounties pay better than pheasants do.'],['Shopboy','',27.6,20.8,1,1.4,'Bosses return about a minute after they fall. I counted.'],
+ ['Warehouseman','',19.4,22.2,4,.9,'Everything you own travels with you, so my shelves stay empty. Lucky me.'],['Storekeeper','',26.2,19.4,0,1.2,'Silver runs dry fast. Bounties pay better than pheasants do.'],['Shopboy','',27.6,20.8,1,1.4,'Bosses return about three minutes after they fall. I counted.'],
  ['Pedlar','',23.4,24.6,5,.8,'A gold stone is a +2. Rarer than the blue ones, and worth two of them.'],['Barber','',21.4,30.8,2,.2,'Nice topknot. I would not change a thing.'],['Furniture','',21.6,28.7,0,.2,'Chairs, tables, screens. You never seem to sit down, though.'],
  ['Guild Director','',18.4,29,3,.4,'Guilds need more than one hero. For now, the city has only you.'],['Warden Zhang','',18.8,35.8,4,.2,'Behave yourself inside the walls.'],['Whs Guardian','',21.3,36.2,5,.6,'I guard the warehouse. It is a quiet job.'],
  ['Beautician','',33.4,21.6,2,1.5,'Refined weapons shine blue. Unique ones green. Elite ones red. So pretty.'],['Gouda','',36.9,22.8,0,2,'I saw a Super weapon once. It was on fire. On purpose!'],['General Chen','',36.4,26.2,5,2.6,'Lantern Fields lies past this gate. Good ground for a beginner.'],
@@ -387,7 +387,7 @@ function hurt(a,v,base,q){if(!alive(v)||v.inv>0)return;if(v===P&&(v.z>.5||(P.fur
  if(a===P){stop=max(stop,.03);shake=max(shake,2);if(q)prof(q.sk);v.ag=9;for(const o of ents)if(o.mob&&!o.boss&&o!==v&&alive(o)&&hypot(o.x-v.x,o.y-v.y)<2.5)o.ag=max(o.ag,5);if(!v.boss){const d=hypot(v.x-a.x,v.y-a.y)||1;v.kx=(v.x-a.x)/d*3;v.ky=(v.y-a.y)/d*3;if(v.st!=='leap'&&(v.st!=='slash'||crit)){v.st='hurt';v.t=0}}}else{shake=max(shake,6);buzz(25);P.ult=min(100,P.ult+2)}
  if(v.hp<=0)die(v)}
 function die(v){v.hp=0;v.st='dead';v.t=0;v.fury=0;burst(v.x,v.y,.7,'#fff3dc',16,4);sfx('kill',v);if(v===P){deadT=1.8;buzz([40,40,80]);return}
- v.rev=v.boss?60:R(28,40);C.kills++;P.ult=min(100,P.ult+(C.lv<5?0:v.boss?60:7));const x=round(mobXp(v.lv)*(v.boss?12:1)*xpGap(v.lv-C.lv));if(C.lv<CAP)nums.push({x:v.x,y:v.y,z:1,t:-.15,s:`+${x} xp`,xp:1});
+ v.rev=v.boss?180:R(60,90);C.kills++;P.ult=min(100,P.ult+(C.lv<5?0:v.boss?60:7));const x=round(mobXp(v.lv)*(v.boss?12:1)*xpGap(v.lv-C.lv));if(C.lv<CAP)nums.push({x:v.x,y:v.y,z:1,t:-.15,s:`+${x} xp`,xp:1});
  const dr=(k,n)=>drops.push({k,n,x:v.x,y:v.y,vx:R(-2,2),vy:R(-2,2),z:.6,vz:4,t:0});if(v.boss){for(let i=0;i<6;i++)dr('sil',round((v.lv*R(4,7)+10)*rich(v.lv)));dr('st',1);dr('st',1);if(random()<.5)dr('st',2);dr('pot',1);if(random()<.5)dr('met',1);if(random()<.2)dr('ball',1);call(v.nm+' falls')}else{if(random()<.7)dr('sil',round((3+v.lv*R(.8,1.6))*rich(v.lv)));if(random()<.03)dr('st',1);else if(random()<.006)dr('st',2);if(random()<.05)dr('pot',1);if(random()<.015)dr('met',1);if(random()<.0025)dr('ball',1)}
  if(save.cls==='archer'&&random()<(v.boss?.35:.004)){const i=COATS.filter(k=>k.lv<=v.lv+2).length-1,z=random();if(i>=0)dr('coat',{i,q:v.boss?(z<.4?1:z<.7?2:z<.9?3:4):(z<.6?0:z<.85?1:z<.95?2:z<.99?3:4)})}
  gain(x);bounty(v.m)}
@@ -420,7 +420,7 @@ function control(dt){const e=P,q=input.q;if(!q)return;if(!alive(e)){input.q=null
 function step(dt){time+=dt;arrive-=dt;mended-=dt;if(!P)return;control(dt);const e0=P;
  if(alive(P)){let danger=ents.some(o=>o.mob&&o.ag>0&&alive(o)&&hypot(o.x-P.x,o.y-P.y)<9);if(!danger||P.guard>0)P.hp=min(P.max,P.hp+P.max*dt*(P.guard>0?.04:zone.town?.3:.016))}
  else if(deadT>0&&(deadT-=dt)<=0)fallen();
- for(const e of ents){const px=e.x,py=e.y;e.t+=dt;const far=e.mob&&hypot(e.x-P.x,e.y-P.y)>17;if(!alive(e)){if(e.mob&&(e.rev-=dt)<=0&&hypot(e.hx-P.x,e.hy-P.y)>(e.boss?0:9))spawnMob(e);continue}if(far){e.st=e.st==='leap'?'leap':'idle';if(e.st==='idle')continue}
+ for(const e of ents){const px=e.x,py=e.y;e.t+=dt;const far=e.mob&&hypot(e.x-P.x,e.y-P.y)>17;if(!alive(e)){if(e.mob&&(e.rev-=dt)<=0&&hypot(e.hx-P.x,e.hy-P.y)>(e.boss?9:13))spawnMob(e);continue}if(far){e.st=e.st==='leap'?'leap':'idle';if(e.st==='idle')continue}
   e.inv-=dt;e.flash-=dt;e.land-=dt;e.scd-=dt;e.guard-=dt;e.stun-=dt;if(!e.mob){e.cd[0]-=dt;e.cd[1]-=dt;e.sta=min(100,e.sta+dt*(e.st==='idle'?34:e.st==='run'?25:14)*(1+.004*C.at.agi));
    if(e.fury>0){e.fury-=dt;if(save.cls==='taoist'&&(e.zap-=dt)<=0){e.zap=.42;const o=pick(ents.filter(o=>foe(e,o)&&hypot(o.x-e.x,o.y-e.y)<6.5));if(o){parts.push({zap:1,x:o.x,y:o.y,z:0,t:0,l:.25,s:1,col:e.wcol,seed:floor(R(1,999))});hurt(e,o,e.sdmg*1.1)}}}e.size=lerp(e.size,e.fury>0&&save.cls==='warrior'?1.35:1,min(1,dt*8))}
   if(e.mob){if(e.stun>0){e.mv=null;if(e.st!=='leap'){e.st='idle'}}else think(e,dt)}
