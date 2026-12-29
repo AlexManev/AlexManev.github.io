@@ -9,7 +9,7 @@
   "apps": [
     {
       "title": "Twin City",
-      "description": "A martial arts levelling game: choose Trojan, Warrior, Archer or Taoist, set out from Twin City into five wilds, and grow from level 1 to 60 by hunting, filling bounties and forging better gear.",
+      "description": "A martial arts levelling game: choose Trojan, Warrior, Archer or Taoist, set out from Twin City into eight wilds, and grow from level 1 to 120 by hunting, filling bounties and forging better gear.",
       "path": "apps/twin-city/",
       "tags": ["game", "rpg", "leveling", "levelling", "martial arts", "trojan", "warrior", "archer", "taoist", "action", "grind"],
       "emoji": "🏯",

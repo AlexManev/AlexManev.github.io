@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Twin City</title>
-<meta name="description" content="An isometric martial arts levelling game: pick Trojan, Warrior, Archer or Taoist, hunt through five wilds, and grow from level 1 to 60.">
+<meta name="description" content="An isometric martial arts levelling game: pick Trojan, Warrior, Archer or Taoist, hunt through eight wilds, and grow from level 1 to 120.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Twin City">
@@ -86,7 +86,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offs
   <div id="xpb"><i id="xp"></i><span id="xpT"></span></div>
 </div>
 <div id="menu" class="sheet">
-  <div id="row"><div><a class="home" href="../../">← Back to home</a><h1>Twin City</h1><p>Pick a path, hunt the wilds, reach level 60.</p></div><button id="snd" aria-label="Sound"></button></div>
+  <div id="row"><div><a class="home" href="../../">← Back to home</a><h1>Twin City</h1><p>Pick a path, hunt the wilds, reach level 120.</p></div><button id="snd" aria-label="Sound"></button></div>
   <div id="mp"><div id="pick"></div><p id="about"></p><button class="big" id="go">Begin</button></div>
 </div>
 <div id="box" class="sheet" hidden><div class="card" id="card" role="dialog"></div></div>
@@ -98,14 +98,14 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const isoX=(x,y)=>(x-y)*32,isoY=(x,y,z=0)=>(x+y)*16-z*39;
 
 /* ---------- levelling: every balance number lives here ---------- */
-const CAP=60;
+const CAP=120;
 const power=l=>20+5*l,life=l=>120+22*l;
-const mobXp=l=>10+4*l,need=l=>round(mobXp(l)*(5.5+1.5*l));       // 7 equal kills at level 1, about 95 at the end
+const mobXp=l=>10+4*l,need=l=>round(mobXp(l)*(5.5+1.5*min(l,60)+.5*max(0,l-60))); // 7 equal kills at level 1, 95 at 60, 125 at the end
 const mobHp=l=>power(l)*3*(1+.032*l),mobDmg=l=>life(l)*.14*(1+.022*l);
 const gap=d=>clamp(1+.06*d,.4,1.6);                                // damage swing per level of difference
 const xpGap=d=>d<-4?max(.1,1+.15*(d+4)):min(1.5,1+.05*max(0,d));   // hunting far below your level pays little
 const rankNeed=(r,i)=>round((i&&CLS[save.cls].sk[i-1].cd?12:40)*(r+1)**1.5),MAXRANK=9;
-const upCost=n=>({sil:round(60*(n+1)**1.75),sh:n<4?0:n-3}),MAXUP=12;
+const upCost=n=>({sil:round(60*(n+1)**1.75),sh:n<4?0:min(6,n-3)}),MAXUP=24;
 const potCost=l=>8+2*l;
 
 /* ---------- the four paths ---------- */
@@ -124,7 +124,7 @@ const CLS={
   sk:[{nm:'Fire',k:'blast',lv:1,cd:4,cost:28,m:1.9,r:2.3,d:'Burst a circle of ground into flame'},{nm:'Mend',k:'heal',lv:12,cd:12,cost:30,m:0,d:'Heal over a third of your health'}],
   ult:{nm:'Thunder',d:'Lightning strikes enemies around you'},pal:{robe:'#efe7d2',trim:'#7a4bb0',dark:'#b9ae95',hair:'#1c1720',glow:'#d3a2ff'}}};
 const ORDER=['trojan','warrior','archer','taoist'];
-const PERKS=[[20,'Longer reach: attacks go 15% further'],[30,'Second wind: skills cost 25% less stamina'],[40,'Extra strike: one more hit in every attack'],[50,'Ascendant: your ultimate lasts 3 seconds longer']];
+const PERKS=[[20,'Longer reach: attacks go 15% further'],[30,'Second wind: skills cost 25% less stamina'],[40,'Extra strike: one more hit in every attack'],[50,'Ascendant: your ultimate lasts 3 seconds longer'],[75,'Long stride: leaps carry 20% further'],[100,'Grandmaster: 15% more damage']];
 const ATT={str:['Strength','Blade damage'],agi:['Agility','Speed, critical hits, bow damage'],vit:['Vitality','Health'],spi:['Spirit','Skill and staff damage']};
 
 /* ---------- the wilds ---------- */
@@ -141,7 +141,13 @@ const ZONES=[
  {nm:'Scorched Dunes',n:40,req:31,lo:31,hi:45,g:['#c79a5b','#b3864a','#d9b071'],path:'#e0c08c',sky:['#7a4a3a','#2b1c1e'],tree:'cactus',
   m:[M('Dune Scorpion','crawler',{spd:3.1,hp:1.1,pal:pal('#8a3f22','#e9a24a','#5b2413','#2a120a','#ffb03d')}),M('Sand Raider','man',{wp:'twin',spd:3.1,pal:pal('#e0d2b0','#2f6fb0','#a8986f','#2a1a14','#7cc6ff')})],boss:M('Emperor Stinger','crawler',{size:2,pal:pal('#4a2a6a','#e05aa0','#2c1642','#160a20','#ff7df0')})},
  {nm:'Frost Peak',n:40,req:44,lo:44,hi:60,g:['#c3d2de','#aabdcd','#dde8ef'],path:'#93a8ba',sky:['#5a7896','#1d2a3a'],tree:'snow',
-  m:[M('Snow Ape','man',{size:1.25,hp:1.3,pal:pal('#eef2f4','#b9c6d0','#b9c6d0','#dfe8ee','#bfe6ff','#6f86a0')}),M('Ice Adept','man',{wp:'staff',atk:'line',hp:.95,pal:pal('#4a7fb0','#e8f6ff','#2f5a82','#f0f4f6','#9fe8ff')})],boss:M('Moonhide, Ape King','man',{size:1.9,pal:pal('#8fa6bd','#e9b44c','#5f7690','#f4f8fa','#9fe8ff','#33425a')})}];
+  m:[M('Snow Ape','man',{size:1.25,hp:1.3,pal:pal('#eef2f4','#b9c6d0','#b9c6d0','#dfe8ee','#bfe6ff','#6f86a0')}),M('Ice Adept','man',{wp:'staff',atk:'line',hp:.95,pal:pal('#4a7fb0','#e8f6ff','#2f5a82','#f0f4f6','#9fe8ff')})],boss:M('Moonhide, Ape King','man',{size:1.9,pal:pal('#8fa6bd','#e9b44c','#5f7690','#f4f8fa','#9fe8ff','#33425a')})},
+ {nm:'Jade Marsh',n:40,req:59,lo:59,hi:80,g:['#4c7a68','#3c6556','#639480'],path:'#9c9468',sky:['#24505a','#122026'],tree:'marsh',
+  m:[M('Mire Crab','crawler',{hp:1.15,pal:pal('#3f8f86','#e9d8a6','#225650','#102a28','#7ff5e4')}),M('Reed Assassin','man',{wp:'twin',spd:3.3,pal:pal('#29413c','#c9e07a','#172824','#12100f','#c9ff8a')})],boss:M('Old Mudclaw','crawler',{size:2.1,pal:pal('#6b5a34','#c9e07a','#40351d','#1a140a','#c9ff8a')})},
+ {nm:'Ember Ridge',n:40,req:79,lo:79,hi:100,g:['#5e4040','#4b3234','#75504a'],path:'#a0705a',sky:['#7a2f22','#200f12'],tree:'ember',
+  m:[M('Ash Wraith','ghost',{spd:3.4,pal:pal('#ffb79a','#a04a34','#a04a34','#222','#ff8a5a')}),M('Flame Adept','man',{wp:'staff',atk:'line',pal:pal('#8f2f1e','#ffc640','#561a10','#1a0f0d','#ff9a44')})],boss:M('Cinder Lord','man',{size:1.7,wp:'glaive',pal:pal('#2c2428','#ff7a2a','#171214','#f0b94f','#ff7a1e')})},
+ {nm:'Sky Temple',n:40,req:99,lo:99,hi:120,g:['#a9a4c4','#938eb0','#c4c0da'],path:'#e6dcc0',sky:['#6f86c4','#2a2f55'],tree:'blossom',
+  m:[M('Temple Guard','man',{wp:'glaive',hp:1.2,pal:pal('#2f6f8f','#f0d27a','#1d475c','#17151c','#7cc6ff')}),M('Cloud Archer','man',{wp:'bow',atk:'line',hp:.95,pal:pal('#f4f1ff','#7a6fd0','#bdb6dc','#2a2440','#d3a2ff')})],boss:M('The Twin Abbot','man',{size:1.8,wp:'twin',pal:pal('#c9972e','#8a2f24','#8a641a','#f4f4f4','#ffe07a')})}];
 
 /* ---------- save ---------- */
 const KEY='twin-city-v1';let save={chars:{},cls:'trojan',mute:false,seen:0};
@@ -182,7 +188,8 @@ const prop=f=>mk(320,400,g=>{g.scale(2,2);g.lineJoin=g.lineCap='round';g.fillSty
 const trunk=(g,h,col='#6b4329')=>{g.fillStyle=col;g.strokeStyle='#1a1113';g.lineWidth=3;g.beginPath();g.moveTo(71,186);g.quadraticCurveTo(76,150,74,186-h);g.lineTo(86,186-h);g.quadraticCurveTo(84,150,90,186);g.closePath();g.stroke();g.fill();g.fillStyle='#0003';g.fillRect(81,186-h,5,h-4)};
 const leafy=(a,b,hi)=>prop(g=>{sd=99;trunk(g,80);const bl=[[80,72,34],[52,92,25],[108,92,26],[64,58,24],[97,56,23],[80,98,28]];g.fillStyle='#1a1113';for(const[x,y,r]of bl){g.beginPath();g.arc(x,y,r+2,0,TAU);g.fill()}g.fillStyle=b;for(const[x,y,r]of bl){g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}g.fillStyle=a;for(const[x,y,r]of bl){g.beginPath();g.arc(x-4,y-6,r*.78,0,TAU);g.fill()}g.fillStyle=hi;for(let i=0;i<46;i++){const[x,y,r]=bl[i%6],q=rnd()*TAU,s=rnd()*r*.8;g.beginPath();g.ellipse(x-5+cos(q)*s,y-8+sin(q)*s,3,1.8,q,0,TAU);g.fill()}});
 const pine=(a,b,hi)=>prop(g=>{trunk(g,40);for(const[y,w]of[[158,44],[122,36],[88,27]]){g.beginPath();g.moveTo(80,y-62);g.quadraticCurveTo(80+w*.5,y-16,80+w,y);g.quadraticCurveTo(80,y+13,80-w,y);g.quadraticCurveTo(80-w*.5,y-16,80,y-62);g.lineWidth=3;g.strokeStyle='#1a1113';g.stroke();g.fillStyle=b;g.fill();g.beginPath();g.moveTo(80,y-60);g.quadraticCurveTo(80-w*.5,y-16,80-w,y);g.quadraticCurveTo(80-w*.4,y+6,80-4,y+4);g.fillStyle=a;g.fill();g.beginPath();g.moveTo(80,y-61);g.lineTo(80+w*.36,y-26);g.lineTo(80+w*.1,y-32);g.lineTo(80-w*.14,y-22);g.lineTo(80-w*.4,y-24);g.fillStyle=hi;g.fill()}});
-const TREE={round:()=>leafy('#5f9a44','#3c6b31','#93c45f'),maple:()=>leafy('#d8602c','#9a3420','#f7a444'),snow:()=>pine('#4f7f86','#35595f','#f4fbff'),
+const TREE={round:()=>leafy('#5f9a44','#3c6b31','#93c45f'),maple:()=>leafy('#d8602c','#9a3420','#f7a444'),snow:()=>pine('#4f7f86','#35595f','#f4fbff'),marsh:()=>leafy('#4f9a86','#2f6358','#8fd0a8'),blossom:()=>leafy('#e58aa8','#a84f70','#ffd0de'),
+ ember:()=>pine('#7a3a2c','#472220','#ff9a4a'),
  dead:()=>prop(g=>{g.lineWidth=12;for(const[o,col]of[[4,'#1a1113'],[0,'#6a6470']]){g.strokeStyle=col;for(const[w,p]of[[11,[80,186,76,130,84,96]],[6,[80,130,56,112,46,78]],[6,[82,112,104,96,112,62]],[4,[84,98,80,74,86,48]],[3,[54,104,38,98,32,88]],[3,[106,88,122,82,128,70]]]){g.lineWidth=w+o;g.beginPath();g.moveTo(p[0],p[1]);g.quadraticCurveTo(p[2],p[3],p[4],p[5]);g.stroke()}}}),
  cactus:()=>prop(g=>{for(const[o,col]of[[4,'#1a1113'],[0,'#4d8a50'],[-14,'#7db86a']]){g.strokeStyle=col;for(const[w,p]of[[24,[80,180,80,100]],[15,[80,150,52,150,52,122]],[15,[80,134,108,134,108,104]]]){g.lineWidth=max(2,w+o);g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()}}g.fillStyle='#f06a8a';g.beginPath();g.arc(80,90,6,0,TAU);g.fill()})};
 const rockS=(a,b)=>prop(g=>{g.beginPath();g.moveTo(50,184);g.lineTo(54,156);g.lineTo(72,142);g.lineTo(96,148);g.lineTo(112,170);g.lineTo(110,186);g.closePath();g.lineWidth=3;g.strokeStyle='#1a1113';g.stroke();g.fillStyle=b;g.fill();g.fillStyle=a;g.beginPath();g.moveTo(54,156);g.lineTo(72,142);g.lineTo(96,148);g.lineTo(82,160);g.lineTo(62,166);g.fill()});
@@ -216,7 +223,7 @@ function build(){props=[];solid=[];portals=[];npcs=[];sd=zi*31+5;
   const t=leafy('#e58aa8','#a84f70','#ffd0de');for(const[x,y]of[[1.2,1.2],[1,5.5],[5.5,1],[1,15],[15,1],[1,22],[22,1],[24.7,1.5],[1.5,24.7]])put(t,x,y,.5,.9);
   npcs=[{nm:'Smith Bao',id:'smith',x:7.6,y:19.4,face:.2,s:{wp:'none'},pal:pal('#6b3a2a','#e9b44c','#42231a','#1a1412','#fff')},{nm:'Herbalist Lin',id:'herb',x:19.4,y:7.6,face:1.3,s:{wp:'none'},pal:pal('#3f8f6a','#f4eddd','#285f46','#2a1a14','#fff')}].map(n=>({id0:n.id,...mkEnt(n),id:3,st:'idle',bare:1}));
   for(const n of npcs)solid.push([n.x,n.y,.5]);
-  [[1,22.6,22.6],[2,23.4,16.6],[3,16.6,23.4],[4,23.4,11.4],[5,11.4,23.4]].forEach(([to,x,y])=>portals.push({x,y,to}))}
+  [[1,22.6,22.6],[2,23.4,16.6],[3,16.6,23.4],[4,23.4,11.4],[5,11.4,23.4],[6,23.4,6.4],[7,6.4,23.4],[8,5.2,5.2]].forEach(([to,x,y])=>portals.push({x,y,to}))}
  else{const img=TREE[zone.tree](),rk=rockS(zone.g[2],zone.g[1]);
   for(let s=0;s<N;s+=1.7){put(img,s+rnd(),.1+rnd()*.6,0,.85+rnd()*.35);put(img,.1+rnd()*.6,s+rnd(),0,.85+rnd()*.35)}
   for(let k=0;k<95;k++){const x=1.5+rnd()*(N-3),y=1.5+rnd()*(N-3),s=(x+y)/2;if(abs((x-y)/2-lane(s))<2||hypot(x-5,y-5)<5||hypot(x-N+4,y-N+4)<5||solid.some(q=>hypot(q[0]-x,q[1]-y)<2.4))continue;const r=rnd()<.25;put(r?rk:img,x,y,r?.8:.45,.75+rnd()*.35)}
@@ -229,16 +236,16 @@ const cam={x:13,y:13,oy:.5};
 function mkEnt(o){return Object.assign({x:0,y:0,z:0,face:.8,st:'idle',t:0,run:0,sta:100,fury:0,inv:0,flash:0,land:0,scd:0,cd:[0,0],guard:0,stun:0,kx:0,ky:0,size:1,trail:[],tail:Array.from({length:6},()=>null),hist:[]},o,{id:++uid})}
 const alive=e=>e.st!=='dead',air=e=>e.st==='leap',foe=(a,b)=>!!a.mob!==!!b.mob&&alive(b);
 const has=l=>C&&C.lv>=l;
-function derive(full){const K=CLS[save.cls],a=C.at,f=P.max?P.hp/P.max:1,mainB=1+.006*a[K.main];
+function derive(full){const K=CLS[save.cls],a=C.at,f=P.max?P.hp/P.max:1,mainB=(1+.006*a[K.main])*(has(100)?1.15:1);
  P.dmg=power(C.lv)*K.dmg*mainB*(1+.06*C.wp);P.sdmg=power(C.lv)*mainB*(1+.004*a.spi)*(1+.06*C.wp);P.crit=min(.4,.06+.0015*a.agi);P.def=K.def/(1+.05*C.ar);
  P.max=round(life(C.lv)*K.hp*(1+.007*a.vit)*(1+.02*C.ar));P.hp=full?P.max:max(1,round(P.max*f));P.lv=C.lv;
- P.s={...K,len:K.len*(has(20)?1.15:1),shots:K.shots+(has(40)?1:0),spd:K.spd*(1+.0015*a.agi)}}
+ P.s={...K,len:K.len*(has(20)?1.15:1),shots:K.shots+(has(40)?1:0),spd:K.spd*(1+.0015*a.agi),leap:K.leap*(has(75)?1.2:1)}}
 function spawnMob(e,first){const b=e.boss,m=e.m;const a=R(0,TAU),r=b?0:R(0,3);e.x=clamp(e.hx+cos(a)*r,2,N-2);e.y=clamp(e.hy+sin(a)*r,2,N-2);Object.assign(e,{hp:e.max,st:'idle',t:0,inv:first?0:.6,flash:0,stun:0,kx:0,ky:0,ag:0,th:R(.2,1),mv:null,face:R(0,TAU),z:0});if(!first)burst(e.x,e.y,.5,e.pal.glow,10,2.5)}
 function mobs(){ents=[P];if(zone.town)return;const add=(m,x,y,lv,boss)=>{const e=mkEnt({mob:1,m,nm:m.nm,kind:m.kind,pal:m.pal,size:m.size,hat:m.hat,bare:!m.wp,lv,boss,hx:x,hy:y,max:round(mobHp(lv)*m.hp*(boss?9:1)),dmg:mobDmg(lv)*(boss?1.5:1),s:{wp:m.wp||'none',len:m.atk==='line'?6.6:boss?6:4,w:boss?.9:.42,shots:1,spd:m.spd}});spawnMob(e,1);ents.push(e)};
  let k=0;for(let i=0;i<30;i++){const s=lerp(N-8,8,i/29),d=(i%2?1:-1)*R(1.5,min(10,s-2,N-2-s)),f=i/29;add(zone.m[f<.3?0:f>.75?(k++%3?1:0):k++%2],clamp(s+d,3,N-3),clamp(s-d,3,N-3),clamp(round(lerp(zone.lo,zone.hi,f)+R(-.6,.6)),zone.lo,zone.hi))}
  add(zone.boss,5,5,zone.hi+1,1)}
 function travel(i,x,y){const from=zi;zi=i;zone=ZONES[i];N=zone.n;waves=[];blasts=[];parts=[];nums=[];drops=[];input.q=null;build();paint();
- if(P){P.st='idle';P.t=0;P.kx=P.ky=0;if(zone.town){const g=portals.find(p=>p.to===from);P.x=g?g.x-(g.x>20?2.2:0):13;P.y=g?g.y-(g.y>20?2.2:0):15.5;P.hp=P.max}else{P.x=N-4.8;P.y=N-4.8}P.z=0;P.face=-2.36;P.tail.fill(null);P.hist=[];C.zone=i;mobs();cam.x=P.x;cam.y=P.y;arrive=1.2;call(zone.nm,zone.town?'Safe ground':`Levels ${zone.lo} to ${zone.hi}. Deeper means stronger.`);store()}else ents=[];hud(1)}
+ if(P){P.st='idle';P.t=0;P.kx=P.ky=0;if(zone.town){const g=portals.find(p=>p.to===from);const off=v=>v>20?-2.2:v<6?2.2:0;P.x=g?g.x+off(g.x):13;P.y=g?g.y+off(g.y):15.5;P.hp=P.max}else{P.x=N-4.8;P.y=N-4.8}P.z=0;P.face=-2.36;P.tail.fill(null);P.hist=[];C.zone=i;mobs();cam.x=P.x;cam.y=P.y;arrive=1.2;call(zone.nm,zone.town?'Safe ground':`Levels ${zone.lo} to ${zone.hi}. Deeper means stronger.`);store()}else ents=[];hud(1)}
 function attract(){mode='menu';paused=true;P=null;C=null;save.cls&&0;travel(0);cam.x=11;cam.y=11;$('menu').hidden=false;$('hud').hidden=$('box').hidden=true;menu()}
 function start(){C=Object.assign(fresh(),save.chars[save.cls]||{});save.chars[save.cls]=C;mode='play';paused=false;const K=CLS[save.cls];P=mkEnt({nm:'You',pal:K.pal,ult:0});derive(1);
  $('menu').hidden=$('box').hidden=true;$('hud').hidden=false;pads();travel(C.zone&&ZONES[C.zone]&&C.lv>=ZONES[C.zone].req?C.zone:0);hintStep=save.seen?9:0;hint();store()}
@@ -507,7 +514,7 @@ const ICON={ring:'<path d="M20 12a8 8 0 1 1-4-7M16 12a4 4 0 1 1-2-3.5"/>',dash:'
 function pads(){const K=CLS[save.cls],f=(id,k,nm)=>$(id).lastElementChild.innerHTML=`<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${nm}`;K.sk.forEach((s,i)=>f('b'+(i+1),s.k,C.lv<s.lv?'Lv '+s.lv:s.nm));f('bX','ult',C.lv<5?'Lv 5':K.ult.nm)}
 let hudT=0;function hud(now){if(!P||!C)return;const s=(i,v)=>$(i).style.transform=`scaleX(${clamp(v,0,1)})`,t=(i,v)=>{const e=$(i);if(e.textContent!==String(v))e.textContent=v};
  s('hp',P.hp/P.max);t('hpT',`${Math.ceil(P.hp)} / ${P.max}`);s('sta',P.sta/100);t('lv',C.lv);$('ptsN').hidden=!C.pts;t('ptsN',C.pts);t('purse',`${C.sil} silver${C.sh?`, ${C.sh} ${C.sh===1?'shard':'shards'}`:''}`);t('potN',C.pot);t('zn',zone.nm);t('zl',zone.town?'Safe':`Lv ${zone.lo} to ${zone.hi}`);
- const n=need(C.lv);s('xp',C.lv>=CAP?1:C.xp/n);t('xpT',C.lv>=CAP?'Level 60. The city knows your name.':`${C.xp} / ${n} (${floor(C.xp/n*100)}%)`);const b=target();$('bty').hidden=!b;if(b)t('bty',`Bounty: ${b.m.nm} ${b.b.n} of ${b.need}`);
+ const n=need(C.lv);s('xp',C.lv>=CAP?1:C.xp/n);t('xpT',C.lv>=CAP?`Level ${CAP}. The city knows your name.`:`${C.xp} / ${n} (${floor(C.xp/n*100)}%)`);const b=target();$('bty').hidden=!b;if(b)t('bty',`Bounty: ${b.m.nm} ${b.b.n} of ${b.need}`);
  const K=CLS[save.cls],y=(i,v)=>$(i).firstElementChild.style.transform=`scaleY(${clamp(v,0,1)})`,dim=(i,v)=>$(i).classList.toggle('dim',v);K.sk.forEach((k,i)=>{y('b'+(i+1),P.cd[i]/(k.cd||1));dim('b'+(i+1),C.lv<k.lv||P.sta<k.cost*(has(30)?.75:1))});dim('bA',P.sta<P.s.cost);y('bX',1-P.ult/100);dim('bX',P.ult<100&&!(P.fury>0));$('bX').classList.toggle('ready',P.ult>=100);y('bP',mended/5);dim('bP',!C.pot);
  const p=npcs.find(n=>hypot(n.x-P.x,n.y-P.y)<2.2);$('talk').hidden=!p;if(p){t('talk','Talk to '+p.nm);$('talk').onclick=()=>open(p.id0)}}
 
