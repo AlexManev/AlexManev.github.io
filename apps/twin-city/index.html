@@ -121,8 +121,8 @@ const potCost=l=>8+2*l;
 /* ---------- the four paths ---------- */
 // k: ring, dash, slam, guard, fan, rain, inferno, heal
 const CLS={
- trojan:{nm:'Trojan',note:'Twin blades',about:'Fast twin cuts at close range. Spins through crowds and dashes between them.',wp:'twin',len:4.6,w:.6,dmg:.62,shots:2,hp:1,def:.95,spd:5.4,leap:6.4,cost:13,main:'str',
-  sk:[{nm:'Whirl',k:'ring',lv:1,cost:26,m:1.7,r:2.6,d:'Spin and cut everyone around you'},{nm:'Rush',k:'dash',lv:12,cost:24,m:2.2,len:5.5,d:'Dash through a line of enemies, untouchable'}],
+ trojan:{nm:'Trojan',note:'Twin blades',about:'Fast twin cuts at close range. Spins through crowds and dashes between them.',wp:'twin',len:4.6,w:.6,dmg:.85,shots:2,hp:1,def:.95,spd:5.4,leap:6.4,cost:13,main:'str',
+  sk:[{nm:'Whirl',k:'ring',lv:1,cost:26,m:.575,cuts:2,r:2.6,d:'Spin and cut everyone around you twice. Best on a crowd; Attack hits a single enemy harder'},{nm:'Rush',k:'dash',lv:12,cost:24,m:2.2,len:5.5,d:'Dash through a line of enemies, untouchable'}],
   ult:{nm:'Cyclone',d:'Move and cut much faster'},pal:{robe:'#b5372a',trim:'#f0c05a',dark:'#7c2219',hair:'#231618',glow:'#ff9a5a'}},
  warrior:{nm:'Warrior',note:'Great glaive',about:'Slow, wide, heavy cuts and the most health. Shakes the ground and shrugs off blows.',wp:'glaive',len:4.4,w:1,dmg:1.35,shots:1,hp:1.3,def:.8,spd:4.6,leap:5.6,cost:17,main:'str',
   sk:[{nm:'Quake',k:'slam',lv:1,cost:28,m:1.4,r:3,d:'Slam the ground and stun everyone near'},{nm:'Iron skin',k:'guard',lv:12,cost:45,m:0,d:'Take half damage and mend for 6 seconds'}],
@@ -539,7 +539,7 @@ const cyc=()=>P&&P.fury>0&&save.cls==='trojan';
 const mult=()=>P.fury>0?{trojan:1.2,warrior:1.7,archer:1.15,taoist:1.15}[save.cls]:1;
 function skill(i,v,d){const e=P,k=CLS[save.cls].sk[i],cost=k.cost*(has(30)?.75:1);if(C.lv<k.lv){note(`Opens at level ${k.lv}`);return}if(k.k==='guard'&&e.guard>0){note('Still guarded');return}if(k.k==='heal'&&e.hp>=e.max){note('Health is full');return}if(e.sta<cost){note('Out of breath');return}
  e.sta-=cost;e.scd=k.k==='inferno'?.5:.34;e.face=atan2(v[1],v[0]);const pw=e.sdmg*k.m*(1+.05*C.rk[i+1]),x=clamp(e.x+v[0]*d,.5,N-.5),y=clamp(e.y+v[1]*d,.5,N-.5),q={sk:i+1,dmg:pw};hintDone(3);
- if(k.k==='ring'||k.k==='slam'){e.st='whirl';e.t=0;e.wind=k.k==='slam'?.22:.05;e.fired=0;e.wh=new Set();e.ring={r:k.r,q,stun:k.k==='slam'?1.3:0};sfx('whirl',e)}
+ if(k.k==='ring'||k.k==='slam'){e.st='whirl';e.t=0;e.wind=k.k==='slam'?.22:.05;e.fired=0;e.wh=new Set();e.ring={r:k.r,q,cuts:k.cuts||1,stun:k.k==='slam'?1.3:0};sfx('whirl',e)}
  else if(k.k==='dash'){e.st='dash';e.t=0;e.inv=max(e.inv,.35);e.wh=new Set();e.ds={v,q,spd:k.len/.26};sfx('whirl',e)}
  else if(k.k==='guard'){e.guard=6;prof(2);prof(2);sfx('gong');parts.push({r:1,x:e.x,y:e.y,z:.4,t:0,l:.5,s:2,col:'#8fd0ff'})}
  else if(k.k==='heal'){prof(2);prof(2);heal(e.max*(.36+.02*C.rk[2]))}
@@ -676,7 +676,7 @@ function step(dt){time+=dt;arrive-=dt;mended-=dt;if(!P)return;control(dt);mateSt
   const L=e.lp;
   if(e.st==='leap'){const k=min(1,e.t/L.dur);e.x=lerp(L.x0,L.x1,k);e.y=lerp(L.y0,L.y1,k);e.z=4*L.h*k*(1-k);if(k>=1){e.st='idle';e.t=0;e.z=0;e.land=.16;puff(e.x,e.y,3);sfx('land',e);if(e.boss){shake=5;ringHit(e,2.2,e.dmg*.8)}}}
   else if(e.st==='slash'){if(e.fired<e.s.shots&&e.t>=e.wind+e.fired*.12){const o=e.s.shots>1?(e.fired-(e.s.shots-1)/2)*.09:0;fire(e,e.face+o,{sk:0,dmg:e.mob?e.dmg:e.dmg*(1+.05*C.rk[0])});e.fired++}if(e.t>e.wind+(e.mob?.4:cyc()?.16:.28)+(e.s.shots-1)*.1){e.st='idle';e.t=0}}
-  else if(e.st==='whirl'){if(e.t>=e.wind){if(!e.fired){e.fired=1;parts.push({r:1,x:e.x,y:e.y,z:.2,t:0,l:.36,s:e.ring.r*1.05,col:e.wcol||e.pal.glow});if(e.wq)burst(e.x,e.y,.5,e.wq>3?flame(e.wq):e.wcol,e.wq>3?26:12,4.5);if(e.wq>3)parts.push({r:1,x:e.x,y:e.y,z:.35,t:0,l:.42,s:e.ring.r*.8,col:flame(e.wq)[0]});if(e.ring.stun){shake=7;puff(e.x,e.y,14)}}if(e.t<e.wind+.32)ringHit(e,e.ring.r,e.mob?e.dmg:e.ring.q.dmg,e.ring.q,e.ring.stun)}if(e.t>e.wind+.44){e.st='idle';e.t=0}}
+  else if(e.st==='whirl'){if(e.t>=e.wind){if(!e.fired){e.fired=1;parts.push({r:1,x:e.x,y:e.y,z:.2,t:0,l:.36,s:e.ring.r*1.05,col:e.wcol||e.pal.glow});if(e.wq)burst(e.x,e.y,.5,e.wq>3?flame(e.wq):e.wcol,e.wq>3?26:12,4.5);if(e.wq>3)parts.push({r:1,x:e.x,y:e.y,z:.35,t:0,l:.42,s:e.ring.r*.8,col:flame(e.wq)[0]});if(e.ring.stun){shake=7;puff(e.x,e.y,14)}}if(e.ring.cuts>e.fired&&e.t>=e.wind+.16){e.fired++;e.wh.clear()}if(e.t<e.wind+.32)ringHit(e,e.ring.r,e.mob?e.dmg:e.ring.q.dmg,e.fired>1?null:e.ring.q,e.ring.stun)}if(e.t>e.wind+.44){e.st='idle';e.t=0}}
   else if(e.st==='dash'){const s=e.ds;e.x+=s.v[0]*s.spd*dt;e.y+=s.v[1]*s.spd*dt;ringHit(e,1.15,s.q.dmg,s.q);if(e.wq)burst(e.x,e.y,.6,e.wq>3?flame(e.wq):e.wcol,2,1.5);if(e.t>.26){e.st='idle';e.t=0;puff(e.x,e.y,5)}}
   else if(e.st==='strike'){if(!e.fired&&e.t>=e.wind){e.fired=1;const a=atan2(P.y-e.y,P.x-e.x)-e.face,to=e.ag<=0&&e.vs&&e.vs.tg===e;if(to){if(hypot(e.vs.x-e.x,e.vs.y-e.y)<1.8)e.vs.flash=.14}else if(alive(P)&&hypot(P.x-e.x,P.y-e.y)<1.3+.3*e.size&&cos(a)>.4)hurt(e,P,e.dmg);sfx('leap',e)}if(e.t>e.wind+.35){e.st='idle';e.t=0}}
   else if(e.st==='hurt'){if(e.t>.22){e.st='idle';e.t=0}}
