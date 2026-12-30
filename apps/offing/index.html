@@ -23,7 +23,8 @@ button:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 #hud.on{opacity:1}
 #speed{position:absolute;left:calc(20px + var(--l));top:calc(14px + var(--t));color:#fff;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 1px 10px #18222c66}
 #speed small{font-size:16px;margin-left:5px}
-#chartbtn{position:absolute;right:calc(14px + var(--r));top:calc(12px + var(--t));width:46px;height:46px;pointer-events:auto;display:grid;place-items:center;filter:drop-shadow(0 1px 5px #18222c70)}
+#chartbtn,#viewbtn{position:absolute;right:calc(14px + var(--r));top:calc(12px + var(--t));width:46px;height:46px;pointer-events:auto;display:grid;place-items:center;filter:drop-shadow(0 1px 5px #18222c70)}
+#viewbtn{right:calc(64px + var(--r))}#viewbtn[aria-pressed=true]{background:#18222c80;border-radius:50%}
 #say{position:absolute;left:50%;top:calc(76px + var(--t));transform:translateX(-50%);width:min(78vw,340px);text-align:center;color:#fff;font-size:18px;line-height:1.3;font-weight:500;text-shadow:0 1px 3px #18222c99,0 0 18px #18222c99;opacity:0;transition:opacity .5s;text-wrap:balance}
 #say.on{opacity:1}
 #mark{position:absolute;left:0;top:0;color:#fff;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #18222cb0;display:none;will-change:transform}
@@ -82,6 +83,9 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
 
 <div id="hud">
   <div id="speed"><span id="kn">0.0</span><small>kn</small></div>
+  <button id="viewbtn" aria-pressed="false" aria-label="View from outside the boat">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9.500a2 2 0 0 1 2-2h3.500L10.500 4.500h7l2 3H23a2 2 0 0 1 2 2V21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="14" cy="15" r="4.500"/></svg>
+  </button>
   <button id="chartbtn" aria-label="Open the chart: wind, light, courses and settings">
     <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6.5 10.3 4l7.4 2.6L25 4v17.5L17.700 24l-7.400-2.600L3 24zM10.300 4v17.400M17.700 6.600V24"/></svg>
   </button>
@@ -150,7 +154,7 @@ const lin = c => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColo
 
 /* ───────── settings and conditions ───────── */
 const KEY = 'offing.v1';
-const opt = { wmode: 'live', from: 180, wind: 10, sky: 'morning', course: 'free', tiller: 1, trim: 'both', jib: 1, hints: 1, sound: 1, best: {}, seen: 0 };
+const opt = { wmode: 'live', from: 180, wind: 10, sky: 'morning', course: 'free', tiller: 1, trim: 'both', jib: 1, hints: 1, sound: 1, outside: 0, best: {}, seen: 0 };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!o.v) delete o.tiller; Object.assign(opt, o); } catch {} opt.v = 2; // v2 made the tiller the default: settings saved before then pick it up once
 opt.course = 'free'; opt.wmode = 'live'; if (opt.auto) opt.trim = 'crew'; delete opt.auto;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch {} };
@@ -997,7 +1001,19 @@ function dressRig(dt) {
 /* ───────── camera: you, sitting on the windward side of the cockpit ───────── */
 const look = { yaw: 0, pitch: 0, tx: 0, ty: 0 }, seat = { x: -.70, to: 0, dip: 0 }, SEATZ = 2.10;
 const eye = V3(); Object.assign(camera.userData, { side: 1, jside: 1 });
+const orbit = { yaw: .55, pitch: .26, zoom: 1, tyaw: .55, tpitch: .26, tzoom: 1, psi: null }, ORBIT = { ...orbit }; // the view from outside: angle off the stern, height, distance
+function placeOutside(dt) { // follows her round without rolling with her
+  const e = min(1, dt * 10); orbit.yaw += (orbit.tyaw - orbit.yaw) * e; orbit.pitch += (orbit.tpitch - orbit.pitch) * e; orbit.zoom += (orbit.tzoom - orbit.zoom) * e;
+  orbit.psi = orbit.psi === null ? st.psi : orbit.psi + wrap(st.psi - orbit.psi) * min(1, dt * 1.6);
+  const a = orbit.psi - orbit.yaw, R = 13.5 * orbit.zoom, c = R * cos(orbit.pitch), y = mix(1.2, 3.9, clamp(orbit.zoom, 0, 1)) + st.y * .5, x = st.x - sin(a) * c, z = st.z + cos(a) * c;
+  camera.position.set(x, max(y + R * sin(orbit.pitch), seaHeight(x, z) + .7), z); camera.lookAt(st.x, y, st.z); boat.updateMatrixWorld();
+  tC.copy(camera.position); boat.worldToLocal(tC); camera.userData.side = tC.x * cos(st.boom) - (tC.z - MAST) * sin(st.boom) > 0 ? 1 : -1; camera.userData.jside = tC.x * cos(st.jib) - (tC.z - JT.z) * sin(st.jib) > 0 ? 1 : -1;
+}
+function showView() { $('viewbtn').setAttribute('aria-pressed', String(!!opt.outside)); }
+function switchView() { opt.outside = opt.outside ? 0 : 1; orbit.psi = null; save(); showView(); }
+showView(); $('viewbtn').onclick = () => { switchView(); $('viewbtn').blur(); };
 function placeCamera(dt) {
+  if (opt.outside && playing) return placeOutside(dt);
   const w = sign(st.beta) || 1; seat.to ||= w; if (seat.to !== w && abs(st.beta) > .14) seat.to = w;
   const goal = seat.to * (.62 + .22 * smooth(.08, .30, abs(st.heel))); seat.x += clamp(goal - seat.x, -1.3 * dt, 1.3 * dt) * min(1, .25 + abs(goal - seat.x) * 3);
   seat.dip += (smooth(.45, .05, abs(seat.x)) * .16 - seat.dip) * min(1, dt * 6);
@@ -1028,25 +1044,28 @@ function mixSound() { if (!ac) return; const t = ac.currentTime, set = (c, g, f)
 
 /* ───────── hands: helm along the bottom, mainsheet on the right, jib sheet on the left, look anywhere else ───────── */
 const touch = new Map(); let clickAt = 0, lastTap = 0; const helmKey = { l: 0, r: 0, i: 0, o: 0, ji: 0, jo: 0 };
+const looks = () => [...touch.values()].filter(t => t.k === 'look'), apart = () => { const [a, b] = looks(); return b ? hypot(a.x - b.x, a.y - b.y) : 0; }, zoomBy = f => orbit.tzoom = clamp(orbit.tzoom * f, .35, 3);
+canvas.addEventListener('wheel', e => { if (!playing || !opt.outside) return; e.preventDefault(); zoomBy(exp(e.deltaY * .0015)); }, { passive: false });
 canvas.addEventListener('pointerdown', e => {
   if (!playing) return; e.preventDefault(); if (ac && ac.state !== 'running') ac.resume(); const w = innerWidth, h = innerHeight, used = k => [...touch.values()].some(t => t.k === k);
-  let k = 'look'; if (e.clientX > w - 84 && e.clientY > h * .30) k = 'sheet'; else if (opt.jib && e.clientX < 76 && e.clientY > h * .30) k = 'jib'; else if (e.clientY > h - 196) k = 'helm'; if (used(k)) return;
+  let k = 'look'; if (e.clientX > w - 84 && e.clientY > h * .30) k = 'sheet'; else if (opt.jib && e.clientX < 76 && e.clientY > h * .30) k = 'jib'; else if (e.clientY > h - 196) k = 'helm'; if (used(k) && !(k === 'look' && opt.outside && looks().length < 2)) return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   touch.set(e.pointerId, { k, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY,  t: performance.now(), far: 0 });
 });
 canvas.addEventListener('pointermove', e => {
-  const t = touch.get(e.pointerId); if (!t) return; const dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY; t.far = max(t.far, hypot(t.x - t.x0, t.y - t.y0));
+  const t = touch.get(e.pointerId); if (!t) return; const dx = e.clientX - t.x, dy = e.clientY - t.y, gap = apart(); t.x = e.clientX; t.y = e.clientY; t.far = max(t.far, hypot(t.x - t.x0, t.y - t.y0));
   if (t.k === 'helm') { st.helm = clamp((t.x - t.x0) / 92, -1, 1) * (opt.tiller ? -1 : 1); teach.helm += abs(dx); }
   if (t.k === 'sheet' || t.k === 'jib') { const id = t.k === 'jib' ? 'jsheet' : 'sheet'; if (opt.trim === 'crew' || (opt.trim === 'main' && t.k === 'jib')) { if (sayT <= 0) say('Your crew has that sheet. You can take it back on the chart.', 3); return; }
     const was = st[id]; st[id] = clamp(was + dy / (innerHeight * .46), 0, 1); clickAt += abs(st[id] - was); if (clickAt > .022) { clickAt = 0; if (st[id] > was) click(); } teach[id] += abs(dy); }
-  if (t.k === 'look') { look.tx = clamp(look.tx - dx * .0052, -2.9, 2.9); look.ty = clamp(look.ty + dy * .0046, -1.0, 1.15); teach.look += hypot(dx, dy); }
+  if (t.k === 'look' && opt.outside) { if (gap) zoomBy(gap / max(20, apart())); else { orbit.tyaw += dx * .0065; orbit.tpitch = clamp(orbit.tpitch + dy * .005, .03, 1.35); } teach.look += hypot(dx, dy); }
+  else if (t.k === 'look') { look.tx = clamp(look.tx - dx * .0052, -2.9, 2.9); look.ty = clamp(look.ty + dy * .0046, -1.0, 1.15); teach.look += hypot(dx, dy); }
 });
 const up = e => { const t = touch.get(e.pointerId); if (!t) return; touch.delete(e.pointerId); if (t.k === 'helm') st.helm = 0;
-  if (t.far < 9 && performance.now() - t.t < 350 && e.type === 'pointerup') { if (hitChart(e.clientX, e.clientY)) return openChart(); const n = performance.now(); if (n - lastTap < 380) { look.tx = look.ty = 0; } lastTap = n; } };
+  if (t.far < 9 && performance.now() - t.t < 350 && e.type === 'pointerup') { if (!opt.outside && hitChart(e.clientX, e.clientY)) return openChart(); const n = performance.now(); if (n - lastTap < 380) { if (opt.outside) { orbit.yaw = wrap(orbit.yaw); Object.assign(orbit, { tyaw: ORBIT.yaw, tpitch: ORBIT.pitch, tzoom: 1 }); } else look.tx = look.ty = 0; } lastTap = n; } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 document.addEventListener('touchmove', e => { if (!e.target.closest?.('#paper')) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
 const ray = new THREE.Raycaster(); function hitChart(x, y) { ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera); return ray.intersectObject(chartMesh).length > 0; }
-addEventListener('keydown', e => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'i', s: 'i', ArrowUp: 'o', w: 'o', e: 'ji', q: 'jo' }[e.key]; if (k && playing) { helmKey[k] = 1; e.preventDefault(); } if (e.key === 'Escape') $('chart').classList.contains('on') ? closeChart() : playing && openChart(); });
+addEventListener('keydown', e => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'i', s: 'i', ArrowUp: 'o', w: 'o', e: 'ji', q: 'jo' }[e.key]; if (k && playing) { helmKey[k] = 1; e.preventDefault(); } if ((e.key === 'c' || e.key === 'C') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && playing && !paused) switchView(); if (e.key === 'Escape') $('chart').classList.contains('on') ? closeChart() : playing && openChart(); });
 addEventListener('keyup', e => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'i', s: 'i', ArrowUp: 'o', w: 'o', e: 'ji', q: 'jo' }[e.key]; if (k) { helmKey[k] = 0; if (k === 'l' || k === 'r') st.helm = 0; } });
 
 /* ───────── words on the water ───────── */
@@ -1154,7 +1173,7 @@ $('go').onclick = () => { startSound(); playing = true; track.length = 0; $('sta
 window.claude?.hot?.snapshot?.(() => ({ wx: { ...wx }, org: { ...org }, playing, st: { x: st.x, z: st.z, psi: st.psi, u: st.u, sheet: st.sheet, dist: st.dist, top: st.top, jsheet: st.jsheet } }));
 const revive = d => { if (!d?.st) return; Object.assign(wx, d.wx); Object.assign(st, d.st); if (d.org) Object.assign(org, d.org); refreshSky(true); cellKey = ''; redraw(); if (d.playing) { playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(revive) : revive(window.claude?.hot?.data);
-window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, boat, camera, scene, boomGrp, helm3d, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
+window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, boat, camera, scene, orbit, boomGrp, helm3d, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
 </script>
 </body>
 </html>
