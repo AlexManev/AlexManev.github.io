@@ -65,6 +65,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offs
 #pick canvas{width:100%;height:86px}#pick b{display:block;font-size:16px;line-height:1.2}#pick small{font-size:12px;display:block;opacity:.85}
 #pick [aria-pressed=true]{background:var(--blue);border-color:#a9d6ff}
 #about{min-height:4.2em;font-size:15px;text-align:center;margin:0 auto!important}
+#files{display:flex;gap:8px}#files button{flex:1;min-height:44px;border-radius:6px;background:#30374be6;font-size:14px;font-weight:700}#files button:disabled{opacity:.45}
 #box{align-items:center;justify-content:center;background:#171a26b8}
 .card{width:100%;max-width:420px;background:var(--card);border-radius:8px;padding:18px;display:grid;gap:10px;max-height:100%;overflow:auto;touch-action:pan-y}
 .card h2{font-size:28px}.card p{margin:0;font-size:15px}
@@ -92,7 +93,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offs
 </div>
 <div id="menu" class="sheet">
   <div id="row"><div><a class="home" href="../../">← Back to home</a><h1>Twin City</h1><p>Pick a path, hunt the wilds, reach level 120.</p><button id="wxB" hidden></button><small id="wxS" hidden>Sends your rough area to Open-Meteo</small></div><button id="snd" aria-label="Sound"></button></div>
-  <div id="mp"><div id="pick"></div><p id="about"></p><button class="big" id="go">Begin</button></div>
+  <div id="mp"><div id="pick"></div><p id="about"></p><button class="big" id="go">Begin</button><div id="files"><button id="outB">Export save</button><button id="inB">Import save</button><input type="file" id="inF" accept=".json,application/json" hidden></div></div>
 </div>
 <div id="box" class="sheet" hidden><div class="card" id="card" role="dialog"></div></div>
 <script>
@@ -548,7 +549,7 @@ function mobs(){ents=[P];if(zone.town)return;const add=(m,x,y,lv,boss)=>{const e
  add(zone.boss,5,5,zone.hi+1,1)}
 function travel(i,x,y){zi=i;zone=ZONES[i];N=zone.n;waves=[];blasts=[];parts=[];nums=[];drops=[];input.q=null;build();paint();
  if(P){P.st='idle';P.t=0;P.kx=P.ky=0;if(zone.town){P.x=27;P.y=31.6;P.hp=P.max}else if(zone.hunt){P.x=ISLES[0].x;P.y=ISLES[0].y}else{P.x=N-4.8;P.y=N-4.8}P.z=0;P.face=-2.36;P.tail.fill(null);P.wt={};C.zone=i;mobs();cam.x=P.x;cam.y=P.y;arrive=1.2;gather();call(zone.nm,zone.town?'Safe ground':zone.hunt?'Birds match your level. No experience, but more finds.':`Levels ${zone.lo} to ${zone.hi}. Deeper means stronger.`);store()}else{ents=[];mates=[]}hud(1)}
-function attract(){mode='menu';paused=true;P=null;C=null;save.cls&&0;travel(0);cam.x=27;cam.y=27.5;$('menu').hidden=false;$('hud').hidden=$('box').hidden=true;menu()}
+function attract(){mode='menu';paused=true;P=null;C=null;save.cls&&0;travel(0);cam.x=27;cam.y=27.5;$('menu').hidden=false;$('hud').hidden=$('box').hidden=true;menu();filesOk()}
 // saves from before stones: forging becomes gear level, levels beyond the new limit come back as meteors, shards become +1 stones
 function convert(o,cls){if(!o)return;if(!(o.v>=2)){o.v=2;o.st=[0,o.sh|0,0,0,0,0,0,0,0];delete o.sh;for(const f of['wp','ar']){const n=o[f]|0,t=min(n,TIERS,floor(o.lv/5));o.met=(o.met|0)+n-t;o[f]=t}}
  // named weapons have their own levels: hand over the one closest to the old weapon
@@ -1126,7 +1127,7 @@ let bankN=Infinity;const held=(o,k)=>typeof k==='number'?o.st[k]:o[k],lay=(o,k,n
 function shift(k,n){const B=save.bank,from=n>0?C:B,to=n>0?B:C;let m=min(abs(n),held(from,k));if(k==='pot'&&to===C)m=min(m,99-C.pot);if(!(m>0))return 0;lay(from,k,-m);lay(to,k,m);return m}
 // what a + is worth in all, matching derive()
 const plusWord=(f,n)=>{const v=PLUS[n];return f==='wp'?`${pct(v)} more damage`:`${pct(1-1/(1+.6*v))} less damage taken, ${pct(.5*v)} more health`};
-const banked=()=>{const B=save.bank,o=[];if(B.met)o.push(many(B.met,'meteor'));if(B.ball)o.push(many(B.ball,'dragon ball'));B.st.forEach((n,i)=>n&&o.push(`${n} +${i} stone${n===1?'':'s'}`));return o.join(', ')};
+const banked=(B=save.bank)=>{const o=[];if(B.met)o.push(many(B.met,'meteor'));if(B.ball)o.push(many(B.ball,'dragon ball'));B.st.forEach((n,i)=>n&&o.push(`${n} +${i} stone${n===1?'':'s'}`));return o.join(', ')};
 const potArt=(g,x,y)=>{g.save();g.translate(x-9,y-11);g.fillStyle='#ff7a68';g.strokeStyle='#12131c';g.lineWidth=2;const p=new Path2D('M6 0h6v6c4 2 6 4 6 8a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6c0-4 2-6 6-8z');g.stroke(p);g.fill(p);g.restore()},silArt=(g,x,y)=>{for(const[a,b]of[[-6,5],[6,5],[0,-3]]){g.fillStyle='#ffe9a8';g.strokeStyle='#12131c';g.lineWidth=2;g.beginPath();g.ellipse(x+a,y+b-1,8,5.5,0,0,TAU);g.stroke();g.fill()}};
 function bankRow(k,nm,art,again){const B=save.bank,n=bankN*(k==='sil'?100:1),you=held(C,k),in_=held(B,k),low=nm.toLowerCase(),full=k==='pot'&&C.pot>=99;
  const go=d=>()=>{const m=shift(k,d*n),w=k==='sil'?'silver':typeof k==='number'?`+${k} stone${m===1?'':'s'}`:m===1?low.slice(0,-1):low;tell(m,d>0?`Stored ${m} ${w}.`:`Took ${m} ${w}.`,'Nothing to move.');again()};
@@ -1178,6 +1179,29 @@ $('snd').onclick=()=>{save.mute=!save.mute;store();audio();sound()};sound();
 $('pick').innerHTML=ORDER.map(k=>`<button data-k="${k}"><canvas></canvas><b>${CLS[k].nm}</b><small></small></button>`).join('');for(const b of $('pick').children)b.onclick=()=>{save.cls=b.dataset.k;store();menu()};
 function menu(){for(const b of $('pick').children){const k=b.dataset.k,h=save.chars[k];b.setAttribute('aria-pressed',k===save.cls);b.lastChild.textContent=h?`Level ${h.lv}`:CLS[k].note}{show.forEach((e,i)=>{const o=save.chars[ORDER[i]],k=o&&SETS[ORDER[i]].list[o.coat];e.pal=k?k.pal:CLS[ORDER[i]].pal;e.look=k?k.look:null;convert(o,ORDER[i]);const wl=o?armLv(ORDER[i],o.wp):1;e.arm=armAt(ORDER[i],wl);e.wq=o?glowQ(o.wq|0,wl,o.wplus):0;e.wcol=WCOL[e.wq]})}$('about').textContent=CLS[save.cls].about;const h=save.chars[save.cls];$('go').textContent=h?`Continue at level ${h.lv}`:`Begin as ${/^[A]/.test(CLS[save.cls].nm)?'an':'a'} ${CLS[save.cls].nm}`}
 const show=ORDER.map((k,i)=>mkEnt({s:CLS[k],pal:CLS[k].pal,face:.55}));
+/* ---------- save files: every character and the bank, in and out. Location and weather stay out of the file ---------- */
+const whole=(v,a,b,d=a)=>Number.isFinite(v)?clamp(floor(v),a,b):d,BIG=1e12;
+const cleanBank=b=>{b=b&&typeof b==='object'?b:{};return{sil:whole(b.sil,0,BIG),met:whole(b.met,0,BIG),ball:whole(b.ball,0,BIG),pot:whole(b.pot,0,BIG),st:Array.from({length:9},(_,i)=>whole(b.st&&b.st[i],0,BIG))}};
+// a file could hold anything, so a character is rebuilt field by field
+function cleanChar(o,k){if(!o||typeof o!=='object'||Array.isArray(o)||!Number.isFinite(o.lv))return null;o=JSON.parse(JSON.stringify(o));if(!Array.isArray(o.st))o.st=[];convert(o,k);const n=fresh(),L=SETS[k].list,A=o.at||{};n.v=3;n.lv=whole(o.lv,1,CAP);n.xp=n.lv<CAP?whole(o.xp,0,need(n.lv)-1):0;for(const f of['sil','met','ball','kills'])n[f]=whole(o[f],0,BIG);n.pot=whole(o.pot,0,99);n.pts=whole(o.pts,0,999);n.ult=clamp(+o.ult||0,0,100);
+ for(const f of['wq','aq'])n[f]=whole(o[f],0,4);for(const f of['wplus','aplus'])n[f]=whole(o[f],0,9);n.wp=whole(o.wp,0,ARMS[k].length-1);n.ar=whole(o.ar,0,TIERS);n.st=n.st.map((_,i)=>whole(o.st[i],0,BIG));for(const a in n.at)n.at[a]=whole(A[a],0,999);for(const f of['pr','rk'])n[f]=n[f].map((_,i)=>whole(o[f]&&o[f][i],0,f==='rk'?MAXRANK:1e6));
+ n.zone=whole(o.zone,0,ZONES.length-1);for(let i=1;i<ZONES.length;i++){const q=o.b&&o.b[i];if(q&&typeof q==='object')n.b[i]={c:whole(q.c,0,BIG),n:whole(q.n,0,999)}}L.forEach((_,i)=>{const q=o.coats&&o.coats[i];if(Number.isFinite(q))n.coats[i]=whole(q,0,4)});n.coat=Number.isFinite(o.coat)&&o.coat in n.coats?o.coat:-1;return n}
+const packed=()=>{for(const k of ORDER)convert(save.chars[k],k);return{game:'twin-city',format:1,saved:new Date().toISOString(),cls:save.cls,chars:save.chars,bank:save.bank}};
+function unpack(t){let o;try{o=JSON.parse(t)}catch(e){return null}if(!o||o.game!=='twin-city'||!o.chars||typeof o.chars!=='object')return null;const chars={};for(const k of ORDER){let n=null;try{n=cleanChar(o.chars[k],k)}catch(e){}if(n)chars[k]=n}if(!Object.keys(chars).length)return null;return{chars,bank:cleanBank(o.bank),cls:chars[o.cls]?o.cls:ORDER.find(k=>chars[k]),saved:Date.parse(o.saved)||0,newer:!(o.format<=1)}}
+const roll=(ch,b)=>[...ORDER.filter(k=>ch[k]).map(k=>`${CLS[k].nm} level ${ch[k].lv}`),[banked(b),b.pot&&many(b.pot,'potion'),b.sil&&`${b.sil} silver`].filter(Boolean).join(', ').replace(/^(.)/,'Bank: $1')].filter(Boolean);
+function sheet(h,...a){const k=$('card');k.textContent='';k.append(el('h2',h),...a);k.scrollTop=0;$('box').hidden=false}const unsheet=()=>{$('box').hidden=true};
+const listed=(t,ch,b)=>{const L=roll(ch,b),d=line2(t,L.length?L[0]:'No characters yet');for(const x of L.slice(1))d.firstChild.append(el('small',x));return d};
+async function exportSave(){const d=new Date,nm=`twin-city-save-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,f=new File([JSON.stringify(packed(),null,1)],nm,{type:'application/json'});
+ // phones get the share sheet, which offers Save to Files; everything else downloads
+ try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=nm;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);sheet('Save exported',el('p',`Look for ${nm} in your downloads. Keep it somewhere safe, then use Import save on any device.`),btn('Done',unsheet))}
+async function importSave(f){let n=null;try{if(f.size<4e6)n=unpack(await f.text())}catch(e){}if(mode!=='menu')return;
+ if(!n){sheet('That file did not work',el('p','It is not a Twin City save, or it is damaged. Nothing has changed.'),btn('Close',unsheet));return}
+ const had=Object.keys(save.chars).length||roll({},save.bank).length;sheet('Import this save?',el('p',had?'It replaces every character and the bank on this device. The two are not combined.':'It brings in these characters and the bank.'),listed(n.saved?`In the file, saved ${new Date(n.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}`:'In the file',n.chars,n.bank));
+ const k=$('card');if(had)k.append(listed('On this device now',save.chars,save.bank));if(n.newer)k.append(el('p','This file comes from a newer version of the game, so some of it may be missing.'));
+ k.append(btn(had?'Replace with the file':'Import',()=>{const old={chars:save.chars,bank:save.bank,cls:save.cls},put=o=>{save.chars=o.chars;save.bank=o.bank;save.cls=o.cls;store();menu();filesOk()};put(n);sheet('Save imported',el('p','Your characters and bank are ready.'),listed('Now on this device',save.chars,save.bank),btn('Done',unsheet),...(had?[btn('Undo, bring back the old ones',()=>{put(old);unsheet()},'quiet')]:[]))}),btn('Cancel',unsheet,'quiet'))}
+const filesOk=()=>{$('outB').disabled=!Object.keys(save.chars).length};
+$('outB').onclick=()=>{audio();exportSave()};$('inB').onclick=()=>{audio();$('inF').click()};$('inF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importSave(f)};
 function portraits(){[...$('pick').children].forEach((b,i)=>{const k=b.firstChild,w=k.clientWidth,h=k.clientHeight;if(!w)return;const q=min(2.5,window.devicePixelRatio||1);if(k.width!==(w*q|0)){k.width=w*q;k.height=h*q}const g=k.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,k.width,k.height);const s=h/101*q;g.setTransform(s,0,0,s,k.width/2,k.height-13*s);g.fillStyle='#0005';g.beginPath();g.ellipse(0,0,20,8,0,0,TAU);g.fill();fighter(g,show[i],0,0,1)})}
 $('go').onclick=()=>{audio();start()};
 
