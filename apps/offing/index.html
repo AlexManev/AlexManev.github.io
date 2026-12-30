@@ -103,7 +103,7 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
 
 <div id="start">
   <svg class="leech" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100V62Q58 92 0 98Z" fill="#18222c"/><path d="M0 95.500Q58 89.500 100 59.500" fill="none" stroke="#f3f2ec" stroke-width="1.200" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" opacity=".7"/></svg>
-  <div><a class="home" href="../../">← Back to home</a><h1>Offing</h1><p>Elmo’s Fire, your Seaway 25, is off Hobsons Bay Yacht Club. Steer along the bottom, mainsheet on the right, jib sheet on the left. Drag to look around.</p></div>
+  <div><a class="home" href="../../">← Back to home</a><h1>Offing</h1><p><span id="where">Elmo’s Fire, your Seaway 25, is off Hobsons Bay Yacht Club.</span> Steer along the bottom, mainsheet on the right, jib sheet on the left. Drag to look around.</p></div>
   <div id="wx"><p id="live" role="status">Looking up the weather on the bay…</p><a id="src" target="_blank" rel="noopener" hidden></a></div>
   <button id="go" disabled>Rigging the boat…</button>
 </div>
@@ -451,6 +451,7 @@ function fetchFrom(x, z, dir) { let s = 0, w = 0; for (let i = -3; i <= 3; i++) 
 const latlon = () => { const la = abs(LAT0 - (org.z + st.z) / MZ), lo = LON0 + (org.x + st.x) / MX, f = v => `${floor(v)}°${((v % 1) * 60).toFixed(1).padStart(4, '0')}′`; return `${f(la)} S, ${f(lo)} E`; };
 const PLACES = [['Melbourne', 144.963, -37.812, 'c'], ['Williamstown', 144.896, -37.862, 'r'], ['Altona', 144.83, -37.866, 'r'], ['St Kilda', 144.982, -37.866, 'l'], ['Brighton', 144.992, -37.912, 'l'], ['Sandringham', 145.006, -37.952, 'l'], ['Mordialloc', 145.09, -38.008, 'l'], ['Frankston', 145.124, -38.143, 'l'], ['Mornington', 145.04, -38.222, 'l'], ['Dromana', 144.968, -38.338, 'l'], ['Rosebud', 144.905, -38.364, 'c'], ['Sorrento', 144.742, -38.352, 'c'], ['Queenscliff', 144.655, -38.268, 'r'], ['St Leonards', 144.712, -38.17, 'r'], ['Portarlington', 144.655, -38.122, 'r'], ['Geelong', 144.345, -38.190, 'l'], ['Werribee South', 144.685, -37.966, 'r'], ['Point Cook', 144.79, -37.918, 'r']];
 const nearestPlace = () => { let b = 1e9, n = ''; for (const [p, lo, la] of PLACES) { const [x, z] = at(lo, la), d = hypot(x - org.x - st.x, z - org.z - st.z); if (d < b) { b = d; n = p; } } return [n, b]; };
+const whereText = () => { const [n, d] = nearestPlace(); return d < 1500 ? 'off ' + n : `${(d / 1000).toFixed(d < 9950 ? 1 : 0)} km from ${n}`; };
 
 /* ───────── the land around the bay ───────── */
 const faceUp = g => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); };
@@ -1109,7 +1110,7 @@ function drawMap() { const w = mapC.clientWidth, h = mapC.clientHeight, q = min(
   $('zoom').onclick = e => { const b = e.target.closest('button'); if (b) { setView(b.dataset.z); drawMap(); } };
 }
 function fillChart() {
-  const [n, d] = nearestPlace(); $('cP').textContent = `${latlon()}, ${d < 1500 ? 'off ' + n : `${(d / 1000).toFixed(d < 9950 ? 1 : 0)} km from ${n}`}`;
+  $('cP').textContent = `${latlon()}, ${whereText()}`;
   $('cW').textContent = windText(); $('cC').textContent = seaText(); $('cL').textContent = swellText(); $('cS').textContent = (opt.wmode === 'live' && sky.temp !== null ? Math.round(sky.temp) + '°, ' : '') + (opt.wmode === 'live' ? skyWords() : { morning: 'morning light', midday: 'midday sun', evening: 'evening light', grey: 'overcast' }[opt.sky]);
   const live = opt.wmode === 'live', w = $('wnote'); w.textContent = live ? (looking ? 'Looking up the weather on the bay…' : report.note + ' ') : 'Your own conditions. Switch to Live for the weather on the bay now.'; if (live && !looking && report.state === 'live' && report.src) { const a = document.createElement('a'); a.href = report.src; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; try { a.textContent = new URL(report.src).hostname.replace(/^www\./, ''); w.append(a); } catch {} }
   $('again').hidden = !live; $('again').disabled = looking; $('mine').hidden = live;
@@ -1123,7 +1124,7 @@ function closeChart() { $('chart').classList.remove('on'); $('chart').setAttribu
 $('chartbtn').onclick = openChart; $('sail').onclick = closeChart; $('chart').onclick = e => { if (e.target === $('chart')) closeChart(); };
 document.querySelectorAll('.seg[data-k]').forEach(s => s.onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k, v = b.dataset.v; opt[k] = isNaN(v) ? v : +v; save(); dirty[k] = 1;
   if (k === 'wmode') { if (v === 'live') { if (report.state === 'live') { useLive(lastLive); lookUp(); } else { useTypical(''); lookUp(); } } else { opt.from = Math.round(wx.dir / D / 90) * 90 % 360; opt.wind = [6, 10, 15, 20].sort((a, b) => abs(a - wx.kn) - abs(b - wx.kn))[0]; rollWeather(); refreshSky(true); updateWaves(0, true); } } if (k === 'wind' || k === 'from') { rollWeather(); updateWaves(0, true); if (race.on) dirty.course = 1; } if (k === 'jib') st.furl = v === '1' ? 0 : 1; if (k === 'sky') refreshSky(true); if (k === 'hints' && +opt.hints) Object.assign(teach, { n: 0, helm: 0, sheet: 0, jsheet: 0, look: 0, wait: 0 }); fillChart(); chartTex.redraw(); });
-$('fresh').onclick = () => { opt.course = 'free'; setCourse(); moveTo(START.x, START.z); track.length = 0; newSail(true); dirty.course = 0; dirty.home = 1; setView('me'); fillChart(); chartTex.redraw(); };
+$('fresh').onclick = () => { opt.course = 'free'; setCourse(); moveTo(START.x, START.z); track.length = 0; newSail(true); dirty.course = 0; dirty.home = 1; setView('me'); fillChart(); chartTex.redraw(); savePlace(); };
 $('again').onclick = () => { lookUp(true); fillChart(); };
 
 /* ───────── main loop ───────── */
@@ -1132,7 +1133,7 @@ function sim(dt) {
   if (helmKey.l || helmKey.r) st.helm = (helmKey.r - helmKey.l) * (opt.tiller ? -1 : 1); if (helmKey.i || helmKey.o) st.sheet = clamp(st.sheet + (helmKey.i - helmKey.o) * dt * .5, 0, 1); if (helmKey.ji || helmKey.jo) st.jsheet = clamp(st.jsheet + (helmKey.ji - helmKey.jo) * dt * .5, 0, 1);
   bumped -= dt; driftWind(dt); updateWaves(dt); const s = wx.kn * KN * .85 * dt; gustOff.y -= s * 1; // gusts run downwind
   const n = max(1, Math.ceil(dt / .017)); for (let i = 0; i < n; i++) step(dt / n); recentre();
-  if ((trackT -= dt) < 0) { trackT = 10; if (playing) { track.push([org.x + st.x, org.z + st.z]); if (track.length > 900) track.splice(1, 1); freshen(); } refreshSky(); chartTex.redraw(); }
+  if ((trackT -= dt) < 0) { trackT = 10; if (playing) { track.push([org.x + st.x, org.z + st.z]); if (track.length > 900) track.splice(1, 1); savePlace(); freshen(); } refreshSky(); chartTex.redraw(); }
   sailOthers(dt); target = runRace(dt); if (playing) coach(dt);
 }
 function pose(dt) {
@@ -1159,21 +1160,32 @@ function frame(now) {
   // keep it smooth: drop resolution before dropping frames
   if (playing && !paused && raw < .2) { slow = raw > .0225 ? slow + 1 : max(0, slow - .5); if (slow > 50 && dpr > 1) { dpr = max(1, dpr - .25); slow = 0; resize(); } }
 }
+/* ───────── where you left her: kept on this device, so the next visit carries on from there ───────── */
+const PLACE = 'offing.place';
+function savePlace() { if (playing) try { localStorage.setItem(PLACE, JSON.stringify({ x: Math.round(org.x + st.x), z: Math.round(org.z + st.z), psi: st.psi, dist: Math.round(st.dist), top: st.top, track: track.map(p => p.map(Math.round)) })); } catch {} }
+const left = (() => { try { // null on a first visit, or if the place saved is not open water
+  const p = JSON.parse(localStorage.getItem(PLACE)), ok = Number.isFinite; if (!p || !ok(p.x) || !ok(p.z) || !ok(p.psi) || !afloat(p.x, p.z) || shore(p.x, p.z, 60).d < 18) return null;
+  return { x: p.x, z: p.z, psi: p.psi, dist: ok(p.dist) ? p.dist : 0, top: ok(p.top) ? p.top : 0, track: Array.isArray(p.track) ? p.track.filter(q => Array.isArray(q) && ok(q[0]) && ok(q[1])).slice(-900) : [] };
+} catch { return null; } })();
+function berth() { // put her where the visit starts, sailing, on the heading nearest the one she had
+  if (!left) return newSail(true); moveTo(left.x, left.z); st.psi = left.psi; newSail(); track.push(...left.track);
+}
+addEventListener('pagehide', savePlace); document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace(); else if (playing) freshen(); });
 document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
 
 /* ───────── cast off ───────── */
-boot.ready = true; resize(); useTypical(''); report.note = ''; newSail(true); updateWaves(10, true); setCourse(); sim(.02); pose(.02); renderer.render(scene, camera);
+boot.ready = true; resize(); useTypical(''); report.note = ''; berth(); if (left) $('where').textContent = `Elmo’s Fire is where you left her, ${whereText()}.`; updateWaves(10, true); setCourse(); sim(.02); pose(.02); renderer.render(scene, camera);
 const redraw = () => { sailTex.redraw(); jibTex.redraw(); chartTex.redraw(); };
 Promise.all([document.fonts?.load(`600 40px "Instrument Sans"`), document.fonts?.load('400 40px Kalam')]).then(redraw).catch(() => {}); setTimeout(redraw, 2500);
 requestAnimationFrame(t => { last = t; frame(t); });
-lookUp().then(() => { if (!playing) { newSail(true); st.x = START.x - org.x; st.z = START.z - org.z; } });
-$('go').disabled = false; $('go').textContent = 'Cast off';
-$('go').onclick = () => { startSound(); playing = true; track.length = 0; $('start').classList.add('off'); $('hud').classList.add('on'); look.ty = 0; $('go').blur(); };
+lookUp().then(() => { if (!playing) berth(); }); // at the boat, so the weather and swell are the ones out there now
+$('go').disabled = false; $('go').textContent = left ? 'Keep sailing' : 'Cast off';
+$('go').onclick = () => { startSound(); const o = left || START; if (hypot(org.x + st.x - o.x, org.z + st.z - o.z) > 30) berth(); if (!left) track.length = 0; Object.assign(st, { dist: left?.dist || 0, top: left?.top || 0 }); playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); look.ty = 0; $('go').blur(); };
 // carry the sail across an update of this page
 window.claude?.hot?.snapshot?.(() => ({ wx: { ...wx }, org: { ...org }, playing, st: { x: st.x, z: st.z, psi: st.psi, u: st.u, sheet: st.sheet, dist: st.dist, top: st.top, jsheet: st.jsheet } }));
 const revive = d => { if (!d?.st) return; Object.assign(wx, d.wx); Object.assign(st, d.st); if (d.org) Object.assign(org, d.org); refreshSky(true); cellKey = ''; redraw(); if (d.playing) { playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(revive) : revive(window.claude?.hot?.data);
-window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, boat, camera, scene, orbit, boomGrp, helm3d, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
+window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, boat, camera, scene, orbit, boomGrp, helm3d, asked: () => asked, savePlace, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
 </script>
 </body>
 </html>
