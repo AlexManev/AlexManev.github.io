@@ -8,6 +8,14 @@
   },
   "apps": [
     {
+      "title": "Elmo's Fire in 3D",
+      "description": "Explore a Seaway 25 sailboat in 3D, rebuilt from phone LiDAR scans and photos: orbit the outside, look around the cabin, lift the deck off, slice through the hull, or compare it with the original scan.",
+      "path": "apps/elmos-fire/",
+      "tags": ["sailing", "boat", "yacht", "3d", "model", "viewer", "lidar", "scan", "seaway 25", "walkthrough"],
+      "emoji": "⛵",
+      "hue": 325
+    },
+    {
       "title": "Twin City",
       "description": "A martial arts levelling game: choose Trojan, Warrior, Archer or Taoist, set out from Twin City into eight wilds, and grow from level 1 to 120 by hunting, filling bounties and forging better gear.",
       "path": "apps/twin-city/",
