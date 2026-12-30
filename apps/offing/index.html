@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Offing sailing game</title>
-<meta name="description" content="Offing is a first-person 3D sailing game. Sit in the cockpit of a Seaway 25 off Hobsons Bay Yacht Club, steer with a tiller, trim the main and jib, and sail anywhere on Port Phillip or race a short course.">
+<meta name="description" content="Offing is a first-person 3D sailing game. Sit in the cockpit of Elmo's Fire, a Seaway 25, off Hobsons Bay Yacht Club, steer with a tiller, trim the main and jib, and sail anywhere on Port Phillip or race a short course.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#c9d3dc">
@@ -78,7 +78,7 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="View from the cockpit of a small sailing boat"></canvas>
+<canvas id="view" aria-label="View from the cockpit of Elmo's Fire, a small sailing boat"></canvas>
 
 <div id="hud">
   <div id="speed"><span id="kn">0.0</span><small>kn</small></div>
@@ -99,7 +99,7 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
 
 <div id="start">
   <svg class="leech" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100V62Q58 92 0 98Z" fill="#18222c"/><path d="M0 95.500Q58 89.500 100 59.500" fill="none" stroke="#f3f2ec" stroke-width="1.200" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" opacity=".7"/></svg>
-  <div><a class="home" href="../../">← Back to home</a><h1>Offing</h1><p>Your Seaway 25 is off Hobsons Bay Yacht Club. Steer along the bottom, mainsheet on the right, jib sheet on the left. Drag to look around.</p></div>
+  <div><a class="home" href="../../">← Back to home</a><h1>Offing</h1><p>Elmo’s Fire, your Seaway 25, is off Hobsons Bay Yacht Club. Steer along the bottom, mainsheet on the right, jib sheet on the left. Drag to look around.</p></div>
   <div id="wx"><p id="live" role="status">Looking up the weather on the bay…</p><a id="src" target="_blank" rel="noopener" hidden></a></div>
   <button id="go" disabled>Rigging the boat…</button>
 </div>
@@ -133,7 +133,9 @@ legend{padding:0 0 4px;font-size:14px;color:#5d666c}
 <script type="module">
 const $ = id => document.getElementById(id);
 let THREE;
-try { THREE = await import('./vendor/three-0.170.0.module.min.js'); }
+const BUILD = '2026-12-30'; // bump when boat.glb changes, so a cached older one is never used
+let boatFile;
+try { [THREE, boatFile] = await Promise.all([import('./vendor/three-0.170.0.module.min.js'), fetch('boat.glb?v=' + BUILD).then(r => { if (!r.ok) throw new Error('boat ' + r.status); return r.arrayBuffer(); })]); }
 catch (e) { $('go').textContent = 'Could not load. Reopen to try again'; throw e; }
 
 /* ───────── small helpers ───────── */
@@ -355,10 +357,10 @@ const stampMat = new THREE.ShaderMaterial({ vertexShader: QV, depthTest: false, 
     float go = smoothstep(.5, 3.6, sp);
     float arm = .06 + (z + 3.0) * .40;                                 // bow wave peeling off each side
     float bow = smoothstep(.26, .0, abs(abs(x) - arm)) * smoothstep(-3.1, -2.4, z) * smoothstep(1.6, -1.0, z) * go * .8;
-    float stern = smoothstep(.85, .45, abs(x)) * (.55 + .45 * smoothstep(.15, .6, abs(x))) * smoothstep(3.2, 3.7, z) * smoothstep(4.9, 4.0, z) * mix(.18, 1., go) * smoothstep(.25, 1., sp);
+    float stern = smoothstep(.85, .45, abs(x)) * (.55 + .45 * smoothstep(.15, .6, abs(x))) * smoothstep(2.6, 3.1, z) * smoothstep(4.3, 3.4, z) * mix(.18, 1., go) * smoothstep(.25, 1., sp);
     gl_FragColor = vec4(max(bow, stern)); }` });
 
-const HULL = /* glsl */`float wl(float z){ float t = clamp((z + 3.05) / 6.67, 0., 1.); return 1.03 * (t < .55 ? 1. - pow(1. - t / .55, 1.8) : 1. - .55 * pow((t - .55) / .45, 2.)); }`; // the boat's footprint on the water
+const HULL = /* glsl */`float wl(float z){ float t = clamp((z + 3.45) / 6.5, 0., 1.); return 1.04 * (t < .627 ? 1. - pow(1. - t / .627, 1.7) : 1. - pow((t - .627) / .373, 2.5)); }`; // the boat's footprint on the water
 
 const waterMat = new THREE.ShaderMaterial({
   uniforms: { ...S, w: { value: waveU }, ph: { value: wavePh }, rip: { value: rippleTexture() }, time: { value: 0 }, wd: { value: new THREE.Vector2() }, gOff: { value: gustOff }, kn: { value: 10 },
@@ -374,7 +376,7 @@ const waterMat = new THREE.ShaderMaterial({
     float n = sin(a/31. + sin(b/47.)*1.4) * sin(b/58. + sin(a/43.)*1.7) + .35 * sin(a/13. + b/29.); return smoothstep(.12, .85, n); }
   void main(){
     vec3 lb = (boatInv * vec4(vW, 1.)).xyz; float rim = abs(lb.x) - wl(lb.z);
-    if (rim < -.34 && lb.z > -2.4 && lb.z < 3.2 && lb.y < 1.5) discard;
+    if (lb.y < 1.5 && ((rim < -.34 && lb.z > -2.4 && lb.z < 2.5) || (rim < -.03 && lb.y > .2 && lb.z < 3.0))) discard; // no sea inside the boat; the sides flare, so above the waterline this stays within the hull
     vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
     vec2 s = vec2(0.);
     for (int i = 0; i < ${NW}; i++){ float f = smoothstep(1.2, .3, dist * w[i].w * .012); s += w[i].xy * w[i].z * cos(dot(w[i].xy, vW.xz) - ph[i]) * f; }
@@ -400,14 +402,14 @@ const waterMat = new THREE.ShaderMaterial({
     vec3 up = vec3(.010, .052, .066) * (.35 + .9 * thin) * (.35 + uPower * .75);
     float through = pow(max(dot(V, -normalize(vec3(uSun.x, 0., uSun.z))), 0.), 3.) * thin;
     vec3 body = deep + up * .55 * min(1., uPower * 1.5 + .06) + vec3(.02, .10, .09) * through * uPower * .5;
-    float ao = mix(smoothstep(-.05, 1.1, rim), 1., smoothstep(.0, .8, max(-3.05 - lb.z, lb.z - 3.6)));
+    float ao = mix(smoothstep(-.05, 1.1, rim), 1., smoothstep(.0, .8, max(-3.45 - lb.z, lb.z - 3.0)));
     body *= mix(.45, 1., ao); refl *= mix(.55, 1., ao);
     vec3 c = mix(body, refl, F);
     float lace = r1.z * .55 + r3.z * .45;
     float vein = min(abs(texture2D(rip, q / 3.1 + .37).z - .5), abs(texture2D(rip, q.yx / 1.9 + .11).z - .48) * 1.2);   // foam breaks into lace as it ages
     float froth = wk > .01 ? smoothstep(.19 * wk * wk + .010, .05 * wk * wk, vein) * smoothstep(.0, .25, wk) * (.35 + .45 * wk) + wk * .06 : 0.;
     float cap = smoothstep(.16, .34, vH + (r2.z - .5) * .55 + g * .06 - .05) * smoothstep(12., 21., kn) * smoothstep(.50, .66, lace) * smoothstep(260., 40., dist);
-    float edge = smoothstep(.10, .0, rim + (lace - .5) * .16) * step(-3.0, lb.z) * step(lb.z, 3.7) * .4;
+    float edge = smoothstep(.10, .0, rim + (lace - .5) * .16) * step(-3.4, lb.z) * step(lb.z, 3.0) * .4;
     float foam = max(max(froth, cap * .8), edge * smoothstep(.45, .6, lace));
     vec3 white = hazeAt(vec3(0., 0., 1.)) * .55 + uSunCol * uPower * .42;
     c = mix(c, white, clamp(foam, 0., .92));
@@ -672,21 +674,22 @@ function emblem(x, cx, cy, r, col) { // half sun sitting on the horizon
   const t = tex(1024, 112, (x, w, h) => { x.fillStyle = '#f2f3f0'; x.fillRect(0, 0, w, h); x.fillStyle = '#16294f'; x.font = `600 70px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('HOBSONS BAY YACHT CLUB', w / 2, h / 2 + 4); });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 2.4).rotateY(PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: .8 })); m.position.set(65.3, 4.0, 6); m.renderOrder = -5; land.add(m);
 }
-/* ───────── the boat: a Seaway 25 (x starboard, y up, z aft, metres, waterline at y = 0) ─────────
-   Published figures: LOA 7.87, LWL 6.45, beam 2.49, board down 1.52, I 8.12, J 2.70, P 8.60, E 3.18 */
+/* ───────── the boat: Elmo's Fire, a Seaway 25 (x starboard, y up, z aft, metres, waterline at y = 0) ─────────
+   boat.glb is cut down from apps/elmos-fire/boat.glb by build/boat.py. The numbers below are measured from it. */
 const boat = new THREE.Group(); boat.rotation.order = 'YXZ'; scene.add(boat);
-const fixed = new THREE.Group(); boat.add(fixed); // everything that never moves is merged into a few meshes below
 const add = (geo, mat, x = 0, y = 0, z = 0, parent = boat) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
-const fix = (geo, mat, x, y, z) => add(geo, mat, x, y, z, fixed);
-const BOW = -3.95, STERN = 3.92, MAST = -1.15, BOOM_Y = 2.08, FOOT = 3.18, LUFFLEN = 8.60, HOUNDS = 9.05;
-const tz = z => clamp((z - BOW) / (STERN - BOW), 0, 1);
-const deckB = t => 1.245 * (t < .56 ? 1 - pow(1 - t / .56, 1.75) : 1 - .42 * ((t - .56) / .44) ** 2);
-const waterB = t => 1.03 * (t < .55 ? 1 - pow(1 - t / .55, 1.8) : 1 - .55 * ((t - .55) / .45) ** 2);
-const beam = z => deckB(tz(z)), gunY = z => .78 + .30 * pow(1 - tz(z), 2.2);
-const deckY = (x, z) => gunY(z) + .05 * (1 - min(1, (x / (beam(z) || .001)) ** 2));
-const CAB = { a: -2.45, b: .75 }, cabW = z => mix(.42, .90, pow(clamp((z - CAB.a) / (CAB.b - CAB.a), 0, 1), .8)), cabH = z => gunY(z) + .02 + smooth(CAB.a, -1.45, z) * .37 + .04 * clamp((z + 1.4) / 2.2, 0, 1);
-const cabY = (x, z) => cabH(z) + .06 * (1 - min(1, (x / (cabW(z) * .90)) ** 2)) * smooth(CAB.a, -1.6, z);
-const WELL = { a: CAB.b, b: 3.12, y: .33, foot: .36, seat: .61 }, coam = z => mix(.84, .68, (z - WELL.a) / (WELL.b - WELL.a));
+const MAST = -1.15, GOOSE = 2.139, BOOM_Y = 2.184, FOOT = 2.86, LUFFLEN = 8.35, HOUNDS = 9.03, BOOM_END = 3.03, BOOM_RISE = .10; // the boom climbs a little towards its end
+const model = await (async () => { // just enough of a glTF reader for the file our own script writes
+  const n = new DataView(boatFile).getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(boatFile, 20, n))), at0 = 28 + n, T = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, W = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const attr = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], w = W[a.type], A = T[a.componentType], step = (v.byteStride || w * A.BYTES_PER_ELEMENT) / A.BYTES_PER_ELEMENT, d = new A(boatFile, at0 + v.byteOffset, a.count * step);
+    return step === w ? new THREE.BufferAttribute(d, w, !!a.normalized) : new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(d, step), w, 0, !!a.normalized); };
+  const maps = await Promise.all((j.textures || []).map(async q => { const im = j.images[q.source], v = j.bufferViews[im.bufferView], s = j.samplers[q.sampler], el = new Image(); el.src = URL.createObjectURL(new Blob([new Uint8Array(boatFile, at0 + v.byteOffset, v.byteLength)], { type: im.mimeType })); await el.decode(); URL.revokeObjectURL(el.src);
+    const x = new THREE.Texture(el), wrap = k => k === 33071 ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.wrapS = wrap(s.wrapS); x.wrapT = wrap(s.wrapT); x.anisotropy = 8; x.needsUpdate = true; return x; }));
+  const mats = j.materials.map(m => { const q = m.pbrMetallicRoughness, c = q.baseColorFactor || [1, 1, 1, 1], see = m.alphaMode === 'BLEND'; return new THREE.MeshStandardMaterial({ name: m.name, color: lin(c), metalness: q.metallicFactor ?? 1, roughness: q.roughnessFactor ?? 1, map: q.baseColorTexture ? maps[q.baseColorTexture.index] : null, vertexColors: true, side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide, transparent: see, depthWrite: !see }); });
+  const out = {}; for (const nd of j.nodes) { const g = out[nd.name] = new THREE.Group(); for (const p of j.meshes[nd.mesh].primitives) { const q = new THREE.BufferGeometry(); for (const [k, i] of Object.entries(p.attributes)) q.setAttribute({ POSITION: 'position', NORMAL: 'normal', COLOR_0: 'color', TEXCOORD_0: 'uv' }[k], attr(i)); q.setIndex(attr(p.indices)); add(q, mats[p.material], 0, 0, 0, g); } }
+  boatFile = null; return out;
+})();
+boat.add(model.fixed);
 function patch(z0, z1, nz, nx, xa, xb, yf) {
   const p = [], uv = [], id = [];
   for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const z = mix(z0, z1, i / nz), x = mix(xa(z), xb(z), j / nx); p.push(x, yf(x, z), z); uv.push(j / nx, 1 - i / nz); }
@@ -694,66 +697,21 @@ function patch(z0, z1, nz, nx, xa, xb, yf) {
   return grid(p, id, uv);
 }
 function grid(p, id, uv) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(id); g.computeVertexNormals(); return g; }
-function loft(n, m, f) { const p = [], id = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { p.push(...f(i / n, j / m)); if (i < n && j < m) { const a = i * (m + 1) + j, b = a + m + 1; id.push(a, b, a + 1, b, b + 1, a + 1); } } return grid(p, id); }
-const two = { side: THREE.DoubleSide };
-const gel = std(0xe9ebea, { roughness: .32 }), gelIn = std(0xe1e4e3, { roughness: .42, ...two }), blackM = std(0x15181b, { roughness: .45 }), alu = std(0xc3c9ce, { roughness: .32, metalness: .75 }), steel = std(0xd5dade, { roughness: .2, metalness: .95 }),
-  white = std(0xf2f3f1, { roughness: .35 }), navy = std(0x1d3054, { roughness: .35, ...two }), smoke = std(0x10161c, { roughness: .08, metalness: .2, ...two }), teak = std(0x9a6536, { roughness: .55 }), redM = std(0xc92a22, { roughness: .6 }), blueM = std(0x1f4fb5, { roughness: .7 }), wire = std(0xaab1b7, { roughness: .35, metalness: .8 });
+const blackM = std(0x15181b, { roughness: .45 }), navy = std(0x1d3054, { roughness: .35, side: THREE.DoubleSide });
 const UP = V3(0, 1, 0), tA = V3(), tB = V3(), tC = V3();
 function stretch(m, a, b) { tC.subVectors(b, a); const l = tC.length(); m.position.copy(a); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(UP, tC.divideScalar(l)); return m; }
-const rod = (r, mat, a, b, n = 7) => stretch(fix(new THREE.CylinderGeometry(r, r, 1, n).translate(0, .5, 0), mat), a, b);
 const line = (r, c) => add(new THREE.CylinderGeometry(r, r, 1, 7).translate(0, .5, 0), c.isMaterial ? c : std(c, { roughness: .8 }));
-{
-  const W = z => beam(z), n = z => -beam(z), c = z => cabW(z), nc = z => -cabW(z), k = coam, nk = z => -coam(z);
-  // deck
-  fix(patch(BOW + .001, CAB.a, 26, 18, n, W, deckY), gel);
-  fix(patch(CAB.a, CAB.b, 26, 5, n, nc, deckY), gel); fix(patch(CAB.a, CAB.b, 26, 5, c, W, deckY), gel);
-  fix(patch(WELL.a, WELL.b, 18, 5, n, nk, deckY), gel); fix(patch(WELL.a, WELL.b, 18, 5, k, W, deckY), gel);
-  fix(patch(WELL.b, STERN, 8, 14, n, W, deckY), gel);
-  // cabin
-  fix(patch(CAB.a, CAB.b, 34, 16, z => -cabW(z) * .9, z => cabW(z) * .9, cabY), gel);
-  for (const s of [-1, 1]) {
-    const side = (z, q) => [s * mix(cabW(z) * .9, cabW(z), pow(q, .8)), mix(cabH(z), deckY(cabW(z), z), q), z];
-    fix(loft(34, 5, (i, q) => side(mix(CAB.a, CAB.b, i), q)), gelIn);
-    fix(loft(24, 2, (i, q) => { const z = mix(-1.18, .42, i), e = smooth(0, .14, i) * smooth(1, .93, i), p = side(z, mix(.5, mix(.17, .82, q), .25 + .75 * e)); p[0] += s * .006; return p; }), smoke);
-  }
-  // bulkhead at the front of the cockpit, washboards in the companionway
-  { const sh = new THREE.Shape(), z = CAB.b, w = cabW(z); sh.moveTo(-w, WELL.y); sh.lineTo(w, WELL.y); sh.lineTo(w, deckY(w, z)); for (let i = 0; i <= 14; i++) { const x = (1 - i / 7) * w * .9; sh.lineTo(x, cabY(x, z)); } sh.lineTo(-w, deckY(w, z)); fix(new THREE.ShapeGeometry(sh), gelIn, 0, 0, z); }
-  fix(new THREE.BoxGeometry(.60, .50, .02), smoke, 0, .97, CAB.b + .006); for (let i = 0; i < 2; i++) fix(new THREE.BoxGeometry(.57, .165, .022), teak, 0, .80 + i * .172, CAB.b + .02); for (const s of [-1, 1]) fix(new THREE.BoxGeometry(.035, .54, .035), white, s * .305, .97, CAB.b + .02);
-  // cockpit: sole, seats, coamings
-  fix(patch(WELL.a, WELL.b, 4, 4, () => -WELL.foot, () => WELL.foot, () => WELL.y), gelIn);
-  for (const s of [-1, 1]) { fix(loft(12, 1, (i, q) => { const z = mix(WELL.a, WELL.b, i); return [s * mix(WELL.foot, coam(z) - .05, q), WELL.seat, z]; }), gelIn); fix(loft(4, 1, (i, q) => [s * WELL.foot, mix(WELL.seat, WELL.y, q), mix(WELL.a, WELL.b, i)]), gelIn); fix(loft(12, 1, (i, q) => { const z = mix(WELL.a, WELL.b, i); return [s * (coam(z) - .05 * q), mix(deckY(coam(z), z) + .05, WELL.seat, q), z]; }), gelIn);
-    fix(loft(14, 6, (i, q) => { const z = mix(WELL.a, WELL.b, i), a = q * PI; return [s * (coam(z) + .06 - cos(a) * .06), deckY(coam(z), z) + .005 + sin(a) * .055, z]; }), gelIn); }
-  fix(loft(8, 1, (i, q) => { const x = mix(-coam(WELL.b), coam(WELL.b), i); return [x, mix(deckY(x, WELL.b), WELL.y, q), WELL.b]; }), gelIn);
-  // topsides
-  const skin = std(0xe6e9e9, { roughness: .22, ...two }), Z0 = q => mix(BOW, -3.05, min(1, q * 1.15)), Z1 = q => mix(STERN, 3.62, min(1, q));
-  const sec = (s, t, q) => { const z = mix(Z0(q), Z1(q), t), y = mix(gunY(mix(BOW, STERN, t)), -.02, q); return [s * mix(deckB(t), waterB(t), q * q * (3 - 2 * q) * .6 + q * .4), y, z]; };
-  for (const s of [-1, 1]) {
-    fix(loft(44, 8, (t, q) => sec(s, t, q)), skin);
-    fix(loft(44, 5, (t, q) => { const p = sec(s, t, 1), a = q * PI / 2; return [p[0] * pow(cos(a), .7), -.02 - .34 * sin(a) * sin(PI * clamp(t, .02, .98)), p[2]]; }), navy);
-    for (const [a, b] of [[.10, .165], [.19, .205], [.90, .97]]) fix(loft(44, 1, (t, q) => { const p = sec(s, t, mix(a, b, q)); p[0] += s * .004; return p; }), navy);
-  }
-  fix(loft(10, 6, (i, q) => { const a = sec(1, 1, q); return [(i * 2 - 1) * a[0], a[1], a[2]]; }), skin);
-  // toe rail
-  for (const s of [-1, 1]) { fix(loft(60, 1, (t, q) => { const z = mix(BOW + .02, STERN, t); return [s * (beam(z) - .012), gunY(z) + q * .045, z]; }), std(0xaeb5ba, { roughness: .4, metalness: .7, ...two })); const P = []; for (let i = 0; i <= 30; i++) { const z = mix(BOW, STERN, i / 30); P.push(V3(s * beam(z), gunY(z) - .012, z)); } fix(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 60, .020, 6), blackM); }
-}
 function decal(cx, cz, w, h, rot, t, o = {}) { // paper, lettering and grip that follow the surface they lie on
-  const g = new THREE.PlaneGeometry(w, h, 12, 12).rotateX(-PI / 2).rotateY(rot).translate(cx, 0, cz), p = g.attributes.position, on = o.on || deckY;
+  const g = new THREE.PlaneGeometry(w, h, 12, 12).rotateX(-PI / 2).rotateY(rot).translate(cx, 0, cz), p = g.attributes.position, on = o.on;
   for (let i = 0; i < p.count; i++) p.setY(i, on(p.getX(i), p.getZ(i)) + (o.lift ?? .003));
   g.computeVertexNormals();
   const m = add(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: o.rough ?? .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 - (o.z || 0), polygonOffsetUnits: -2 })); m.castShadow = false; m.renderOrder = 1 + (o.z || 0); return m;
 }
-const nameTex = tex(1024, 256, (x, w, h) => { x.fillStyle = '#1b2733'; x.font = `600 200px ${FONT}`; x.textBaseline = 'middle'; x.letterSpacing = '14px'; x.fillText('OFFING', 10, h * .54); emblem(x, 905, 118, 92, '#1b2733'); });
-decal(-.50, -.16, 1.02, .255, PI / 2 + .05, nameTex, { on: cabY });
-const gripTex = tex(256, 512, (x, w, h) => { x.fillStyle = '#c3cacd'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 26); x.fill(); x.fillStyle = '#aeb6bb'; for (let i = 1; i < 22; i++) for (let j = 1; j < 43; j++) { x.beginPath(); x.arc(i * 11.6, j * 11.8, 2.6, 0, 7); x.fill(); } });
-for (const s of [-1, 1]) { for (const z of [1.14, 1.95, 2.72]) decal(s * .565, z, .34, z > 2.5 ? .62 : .74, 0, gripTex, { on: () => WELL.seat }); for (const z of [-1.65, -.80, .05]) decal(s * (cabW(z) + beam(z)) / 2, z, .20, .78, 0, gripTex); decal(s * .30, -3.02, .26, .62, -s * .32, gripTex); decal(s * .30, 3.52, .40, .5, 0, gripTex); }
-for (const z of [1.25, 2.45]) decal(0, z, .58, .98, 0, gripTex, { on: () => WELL.y });
-
-/* sliding hatch with the chart taped to it */
-const HATCH = cabY(0, .3) + .042; fix(new THREE.BoxGeometry(.66, .035, .98), white, 0, HATCH - .0175, .30); for (const s of [-1, 1]) fix(new THREE.BoxGeometry(.03, .045, 1.75), alu, s * .355, HATCH - .034, -.10);
-fix(new THREE.BoxGeometry(.52, .035, .025), teak, 0, HATCH + .016, .775);
+/* the chart, taped to the sliding hatch; speed and heading on the two dials beside the companionway */
+const HATCH = 1.404;
 const compTex = tex(256, 256, x => instrument(x, 'Heading', String(Math.round(((st.psi / D) % 360 + 360) % 360) % 360).padStart(3, '0'), '°')), logTex = tex(256, 256, x => instrument(x, 'Speed', max(0, st.u / KN).toFixed(1), 'kn'));
-function instrument(x, a, b, c) { x.fillStyle = '#15191c'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#c4cfc0'; x.beginPath(); x.roundRect(22, 26, 212, 168, 12); x.fill(); x.fillStyle = '#1a2024'; x.textAlign = 'center'; x.font = `600 104px ${FONT}`; x.fillText(b, 128, 160); x.font = `500 30px ${FONT}`; x.fillText(a, 128, 64); x.fillStyle = '#9aa3a8'; x.fillText(c, 128, 234); }
-for (const [t, s] of [[logTex, -1], [compTex, 1]]) { fix(new THREE.BoxGeometry(.150, .150, .03), blackM, s * .58, 1.125, CAB.b + .015); const f = add(new THREE.PlaneGeometry(.136, .136), new THREE.MeshStandardMaterial({ map: t, roughness: .25 }), s * .58, 1.125, CAB.b + .0315); f.castShadow = false; }
+function instrument(x, a, b, c) { x.fillStyle = '#15191c'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#c4cfc0'; x.beginPath(); x.arc(128, 128, 116, 0, 7); x.fill(); x.fillStyle = '#1a2024'; x.textAlign = 'center'; x.font = `600 100px ${FONT}`; x.fillText(b, 128, 162); x.font = `500 32px ${FONT}`; x.fillText(a, 128, 74); x.fillText(c, 128, 210); } // round faces
+for (const [t, x, y] of [[logTex, -.605, 1.116], [compTex, -.450, 1.119]]) { const f = add(new THREE.CircleGeometry(.049, 32), new THREE.MeshStandardMaterial({ map: t, roughness: .3 }), x, y, .6965); f.castShadow = false; }
 const chartTex = tex(900, 1200, (x, w, h) => {
   if (!boot.ready) return;
   x.fillStyle = '#e2dfd3'; x.beginPath(); x.moveTo(30, 28); x.lineTo(w - 34, 22); x.lineTo(w - 26, h - 32); x.lineTo(24, h - 24); x.fill();
@@ -764,57 +722,19 @@ const chartTex = tex(900, 1200, (x, w, h) => {
   x.fillStyle = '#1d2f73'; x.textAlign = 'left'; x.font = `400 34px ${PEN}`; x.fillText(latlon(), 68, 1148);
   x.fillStyle = '#8d97a3e6'; for (const [a, b, r] of [[50, 42, -.65], [w - 50, 40, .65], [46, h - 46, .65], [w - 46, h - 50, -.65]]) { x.save(); x.translate(a, b); x.rotate(r); x.fillRect(-72, -28, 144, 56); x.restore(); }
 });
-const chartMesh = decal(-.02, .26, .60, .80, .06, chartTex, { rough: .85, on: () => HATCH });
+const chartMesh = decal(-.015, .30, .50, .667, .05, chartTex, { rough: .85, on: () => HATCH });
 {
-  const pc = new THREE.Group(); pc.position.set(.215, HATCH + .010, .34); pc.rotation.set(0, -.22, 0); pc.scale.setScalar(1.15); boat.add(pc);
+  const pc = new THREE.Group(); pc.position.set(.175, HATCH + .010, .36); pc.rotation.set(0, -.22, 0); boat.add(pc);
   const cyl = (r, l, c, z, r2 = r) => add(new THREE.CylinderGeometry(r2, r, l, 6).rotateX(PI / 2), std(c, { roughness: .55 }), 0, 0, z, pc);
   cyl(.0055, .26, 0xd6a32b, 0); cyl(.0058, .02, 0x9aa05a, -.14); cyl(.0055, .018, 0xd98b8b, -.158); cyl(.0008, .028, 0xe3c79b, .144, .0055); cyl(.0004, .008, 0x22262a, .158, .002);
 }
-{ // deck gear
-  const h = V3(); 
-  fix(new THREE.BoxGeometry(.56, .03, .56), alu, 0, deckY(0, -2.88) + .012, -2.88); fix(new THREE.BoxGeometry(.49, .012, .49), smoke, 0, deckY(0, -2.88) + .032, -2.88);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 2; i++) rod(.014, teak, V3(s * mix(.56, .625, i), cabY(.6, -.95 + i * .55) + .055, -.95 + i * .55), V3(s * mix(.56, .625, i + 1) , cabY(.6, -.40 + i * .55) + .055, -.40 + i * .55)); for (const z of [-.95, -.40, .15]) fix(new THREE.CylinderGeometry(.013, .02, .06, 8), teak, s * mix(.56, .625, (z + .95) / .55), cabY(.6, z) + .025, z);
-    // jib track and car, primary winch, halyard winch
-    fix(new THREE.BoxGeometry(.026, .014, .85), blackM, s * .47, cabY(.47, -.75) + .008, -.78); fix(new THREE.BoxGeometry(.045, .05, .075), blackM, s * .47, cabY(.47, -.55) + .035, -.55);
-    winch(s * (coam(1.35) + .13), deckY(1, 1.35) + .02, 1.35, 1); winch(s * .60, cabY(.60, .50), .50, .72);
-    // lifelines
-    const post = z => V3(s * (beam(z) - .05), gunY(z), z), tops = [-2.55, -1.05, .75, 2.55].map(z => { const a = post(z), b = a.clone().setY(a.y + .58); rod(.011, steel, a, b); return b; });
-    const pf = V3(s * .22, gunY(-3.62) + .58, -3.62), pr = V3(s * .52, gunY(3.8) + .56, 3.80);
-    [pf, ...tops, pr].reduce((a, b) => { rod(.0035, wire, a, b, 5); rod(.0030, wire, a.clone().setY(a.y - .28), b.clone().setY(b.y - .28), 5); return b; });
-    rod(.0125, steel, V3(s * (beam(-3.1) - .05), gunY(-3.1), -3.1), pf); rod(.0125, steel, V3(s * .07, gunY(-3.8), -3.80), V3(s * .12, gunY(-3.8) + .58, -3.88)); rod(.0125, steel, pf, V3(s * .12, gunY(-3.8) + .58, -3.88)); rod(.0125, steel, V3(s * (beam(3.0) - .05), gunY(3), 3.0), V3(s * (beam(3.05) - .06), gunY(3) + .56, 3.05)); rod(.0125, steel, V3(s * (beam(3.05) - .06), gunY(3) + .56, 3.05), pr); rod(.0125, steel, V3(s * .60, gunY(3.8), 3.82), pr);
-    fix(new THREE.BoxGeometry(.03, .05, .19), alu, s * .40, deckY(.4, 3.62) + .03, 3.62);
-    // standing rigging: single swept spreaders, caps, lowers
-    const chain = V3(s * 1.13, gunY(-.92) + .03, -.92), tip = V3(s * .74, 5.35, MAST + .30), root = V3(0, 5.28, MAST);
-    rod(.020, alu, root, tip); rod(.0042, wire, chain, tip, 5); rod(.0042, wire, tip, V3(0, HOUNDS, MAST), 5); rod(.0042, wire, V3(s * 1.12, gunY(-.8) + .03, -.80), root, 5);
-    for (const z of [-.92, -.80]) fix(new THREE.CylinderGeometry(.010, .010, .17, 8), steel, s * 1.125, gunY(z) + .11, z);
-  }
-  rod(.0125, steel, V3(-.12, gunY(-3.8) + .58, -3.88), V3(.12, gunY(-3.8) + .58, -3.88));
-  function winch(x, y, z, k) { fix(new THREE.CylinderGeometry(.052 * k, .062 * k, .05 * k, 20), blackM, x, y + .025 * k, z); fix(new THREE.CylinderGeometry(.040 * k, .048 * k, .07 * k, 20), steel, x, y + .085 * k, z); fix(new THREE.CylinderGeometry(.056 * k, .050 * k, .028 * k, 20), blackM, x, y + .133 * k, z); fix(new THREE.CylinderGeometry(.016 * k, .016 * k, .012 * k, 8), steel, x, y + .150 * k, z); }
-  rod(.0050, wire, V3(0, BOOM_Y + LUFFLEN + .02, MAST + .10), V3(0, gunY(3.88) + .04, 3.88), 5); // backstay
-  // halyards led aft to the clutches
-  const run = (x0, x1, c) => { const P = [[x0 * .25, MAST + .09, .05], [x0, -.72, .014], [x1, .02, .014], [x1, .43, .016]].map(([x, z, d]) => V3(x, cabY(x, z) + d, z)); for (let i = 0; i < 3; i++) rod(.0055, c, P[i], P[i + 1], 6); fix(new THREE.BoxGeometry(.032, .05, .11), blackM, x1, cabY(x1, .14) + .026, .14); };
-  run(.33, .42, redM); run(.37, .47, blueM); run(.41, .52, white); run(-.33, -.42 + .02, std(0x2b7a4b, { roughness: .7 }));
-}
-
 /* spars */
 const mastGrp = new THREE.Group(); mastGrp.position.set(0, 0, MAST); boat.add(mastGrp);
-{ const y0 = cabY(0, MAST), y1 = BOOM_Y + LUFFLEN + .06; fix(new THREE.CylinderGeometry(.040, .052, y1 - y0, 18).scale(.82, 1, 1.12), std(0xd3d7d9, { roughness: .38, metalness: .5 }), 0, (y0 + y1) / 2, MAST); fix(new THREE.CylinderGeometry(.075, .082, .03, 18), blackM, 0, y0 + .012, MAST); fix(new THREE.CylinderGeometry(.056, .056, .07, 16).scale(.9, 1, 1.15), blackM, 0, BOOM_Y - .045, MAST);
-  fix(new THREE.CylinderGeometry(.028, .032, .05, 14).rotateZ(PI / 2), steel, .065, y0 + .42, MAST); }
-const boomGrp = new THREE.Group(); boomGrp.position.y = BOOM_Y - .045; mastGrp.add(boomGrp);
-add(new THREE.CylinderGeometry(.036, .036, FOOT + .10, 16).scale(.80, 1, 1.25).rotateX(PI / 2), alu, 0, 0, FOOT / 2 + .10, boomGrp); add(new THREE.CylinderGeometry(.038, .038, .05, 16).scale(.85, 1, 1.25).rotateX(PI / 2), blackM, 0, 0, FOOT + .15, boomGrp);
-for (const [z, c] of [[1.0, redM], [1.9, blueM]]) add(new THREE.TorusGeometry(.043, .006, 6, 18), c, 0, 0, z, boomGrp);
-const vang = line(.0075, blackM), sheetA = line(.0065, 0xd8dadb), sheetB = line(.0065, 0xd8dadb), jSheet = [-1, 1].map(() => [0, 1].map(() => line(.0065, 0x2f7d57)));
-const BLOCK = V3(0, WELL.seat + .115, 2.02);
-{ // traveller across the cockpit
-  fix(new THREE.BoxGeometry(1.42, .035, .05), blackM, 0, WELL.seat + .022, 2.02); fix(new THREE.BoxGeometry(.11, .03, .075), redM, 0, WELL.seat + .052, 2.02);
-  fix(new THREE.CylinderGeometry(.040, .040, .024, 20).rotateZ(PI / 2), blackM, 0, BLOCK.y, 2.02); for (const s of [-1, 1]) fix(new THREE.CylinderGeometry(.030, .030, .004, 18).rotateZ(PI / 2), white, s * .014, BLOCK.y, 2.02);
-  const green = std(0x2f7d57, { roughness: .8 }); for (const s of [-1, 1]) { const a = V3(s * .47, cabY(.47, -.55) + .05, -.55), b = V3(s * .775, cabY(.775, .74) + .022, .74); rod(.0065, green, a, b); rod(.0065, green, b, V3(s * (coam(1.35) + .085), deckY(1, 1.35) + .10, 1.33)); }
-}
-{ // merge what never moves: a few draw calls instead of a couple of hundred
-  fixed.updateMatrixWorld(true); const by = new Map(); fixed.traverse(m => { if (!m.isMesh) return; const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld); (by.get(m.material) || by.set(m.material, []).get(m.material)).push(g); });
-  fixed.clear(); for (const [mat, L] of by) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const n = L.reduce((a, q) => a + q.attributes[k].array.length, 0), A = new Float32Array(n); let o = 0; for (const q of L) { A.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(A, 3)); } add(g, mat, 0, 0, 0, fixed); }
-}
+const boomGrp = new THREE.Group(); boomGrp.position.y = GOOSE; boomGrp.add(model.boom); mastGrp.add(boomGrp);
+const sheetA = line(.0060, 0xd8dadb), sheetB = line(.0060, 0xd8dadb), topping = line(.0035, 0xa03038), GREEN_LINE = std(0x2f7d57, { roughness: .8 }), jSheet = [-1, 1].map(() => [0, 1, 2].map(() => line(.0060, GREEN_LINE)));
+const BLOCK = V3(0, 1.030, 1.280), UPPER = V3(0, 2.055 - GOOSE, 2.285); // mainsheet blocks: on the traveller, and hung from the boom
+// jib sheets: through the aft deck eye, round the turning block by the cockpit and up to the coachroof winch
+const LEAD = s => V3(s * .889, .885, .225); for (const s of [-1, 1]) { stretch(line(.0060, GREEN_LINE), LEAD(s), V3(s * .955, .925, .795)); stretch(line(.0060, GREEN_LINE), V3(s * .955, .925, .795), V3(s * .655, 1.31, .545)); }
 
 /* sail cloth */
 const cloth = t => new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .1, transparent: true, side: THREE.DoubleSide, roughness: .75, shadowSide: THREE.DoubleSide });
@@ -831,17 +751,16 @@ const sailTex = tex(1024, 2480, (x, w, h) => {
   for (const y of [1.35, 2.65]) for (let i = 0; i <= 5; i++) { const s = mix(.06, chord(y / SH) - .08, i / 5), e = i === 0 || i === 5; x.fillStyle = 'rgba(120,126,128,.22)'; x.beginPath(); x.arc(px(s), py(y), e ? 46 : 20, 0, 7); x.fill(); x.fillStyle = '#2a3036'; x.beginPath(); x.arc(px(s), py(y), e ? 10 : 5, 0, 7); x.fill(); }
   for (const [y, l] of [[1.95, .80], [3.75, .85], [5.45, .75], [7.05, .55]]) { const c = chord(y / SH); x.save(); x.translate(px(c - l), py(y - .10)); x.rotate(-.14); x.fillStyle = 'rgba(70,78,86,.34)'; x.fillRect(0, -9, px(l + .06), 18); x.fillStyle = 'rgba(28,34,40,.75)'; x.fillRect(px(l - .07), -11, px(.09), 22); x.restore(); }
   x.fillStyle = '#1a2742'; x.textAlign = 'center'; x.font = `600 128px ${FONT}`; x.letterSpacing = '8px';
-  const word = (cx, cy, a, flip) => { x.save(); x.translate(px(cx), py(cy)); x.rotate(a); if (flip) x.scale(-1, 1); x.fillText('AUS', 0, 0); x.fillText('317', 0, 122); x.restore(); };
+  const word = (cx, cy, a, flip) => { x.save(); x.translate(px(cx), py(cy)); x.rotate(a); if (flip) x.scale(-1, 1); x.fillText('R253', 0, 61); x.restore(); };
   word(.95, 5.05, -.08, 0); word(1.15, 4.12, -.07, 1); emblem(x, px(.72), py(5.85), 74, '#1a2742');
   x.fillStyle = '#20262c'; x.beginPath(); x.arc(px(.10), py(.12), 13, 0, 7); x.fill(); x.strokeStyle = '#8d969c'; x.lineWidth = 7; x.stroke();
 });
 const sailMat = cloth(sailTex), NS = 20, NH = 32;
 const sheetGeo = c => { const g = patch(0, 1, NH, NS, () => 0, () => 1, () => 0), uv = g.attributes.uv; for (let i = 0; i <= NH; i++) for (let j = 0; j <= NS; j++) uv.setXY(i * (NS + 1) + j, j / NS * c(i / NH), i / NH); return g; };
-const sailGeo = sheetGeo(h => chord(h) / SW), sail = add(sailGeo, sailMat, 0, .055, .03, boomGrp); sail.frustumCulled = false; sail.renderOrder = 4;
+const sailGeo = sheetGeo(h => chord(h) / SW), sail = add(sailGeo, sailMat, 0, BOOM_Y - GOOSE + .01, .05, boomGrp); sail.frustumCulled = false; sail.renderOrder = 4;
 
-/* jib: hanks to the forestay, clew sheeted to a car each side */
-const JW = 2.90, JFOOT = 2.66, JT = V3(0, gunY(-3.8) + .16, -3.80), JH = V3(0, 8.62, MAST - .20), CLEW_UP = .50, JLEN = JT.distanceTo(JH);
-{ const a = V3(0, gunY(-3.86) + .02, -3.86), m = line(.0055, wire); stretch(m, a, V3(0, HOUNDS, MAST - .04)); add(new THREE.CylinderGeometry(.055, .065, .09, 16), blackM, 0, JT.y - .07, JT.z - .01); }
+/* jib: luff in the slit rail on the forestay, clew sheeted to a deck eye each side */
+const stay = y => mix(-3.855, -1.195, (y - .97) / 8.06), JW = 2.90, JFOOT = 2.62, JT = V3(0, 1.24, stay(1.24)), JH = V3(0, 8.62, stay(8.62)), CLEW_UP = .50, JLEN = JT.distanceTo(JH);
 const jibTex = tex(1024, 2300, (x, w, h) => {
   const px = m => m / JW * w, py = m => h - m / JLEN * h; weave(x, w, h); const seam = seamer(x, px, py, JW); for (let i = 0; i < 13; i++) { const y = .30 + i * .60; seam(s => y + .20 * s - .012 * s * s); }
   const edge = v => JFOOT * (1 - v / JLEN); // sun strip up the leech and along the foot, so it shows when furled
@@ -865,14 +784,12 @@ const RED = 0xb5141c, GREEN = 0x127a3c;
 const tells = [];
 for (const [j, L] of [[0, [[.10, .095], [.10, .21]]], [1, [[.075, .20], [.075, .36], [.075, .54]]]]) for (const [s, h] of L) for (const side of [-1, 1]) { const m = ribbon(side < 0 ? RED : GREEN); m.renderOrder = 6; (j ? jib : sail).add(m); tells.push({ m, j, s, h, side, f: 1 }); }
 const leech = [.235, .443, .640, .826].map(h => { const m = ribbon(0xc01820, 8); m.renderOrder = 6; sail.add(m); return { m, h, f: 1 }; });
-const wool = [-1, 1].map(s => { const m = ribbon(0xc01820, 10); boat.add(m); return { m, p: V3(s * (1.13 - .39 * .34), mix(gunY(-.92), 5.35, .34), mix(-.92, MAST + .30, .34)) }; });
-const vane = new THREE.Group(); vane.position.y = BOOM_Y + LUFFLEN + .26; vane.scale.setScalar(1.5); mastGrp.add(vane);
+const wool = [-1, 1].map(s => { const m = ribbon(0xc01820, 10); boat.add(m); return { m, p: V3(s * mix(.813, .617, .34), mix(.90, 5.48, .34), mix(-.98, -1.05, .34)) }; });
+const vane = new THREE.Group(); vane.position.y = 10.95; vane.scale.setScalar(1.5); mastGrp.add(vane);
 { const r = new THREE.MeshBasicMaterial({ color: 0xb5141c, side: THREE.DoubleSide }); add(new THREE.CylinderGeometry(.005, .005, .5, 5).rotateX(PI / 2), blackM, 0, 0, 0, vane); add(new THREE.ConeGeometry(.022, .09, 8).rotateX(-PI / 2), r, 0, 0, -.28, vane); add(new THREE.PlaneGeometry(.13, .075).rotateY(PI / 2), r, 0, 0, .21, vane); add(new THREE.CylinderGeometry(.005, .005, .14, 5), blackM, 0, -.07, 0, vane); }
 
-/* transom-hung rudder and timber tiller */
-const helm3d = new THREE.Group(); helm3d.position.set(0, gunY(3.9) + .12, 3.98); boat.add(helm3d);
-add(new THREE.BoxGeometry(.04, 1.55, .34), white, 0, -.68, .14, helm3d); add(new THREE.BoxGeometry(.07, .20, .22), blackM, 0, .02, .06, helm3d);
-add(new THREE.CylinderGeometry(.017, .026, 1.42, 12).rotateX(PI / 2), teak, 0, .12, -.66, helm3d).rotation.x = .05;
+/* tiller, on the rudder stock under the aft end of the cockpit */
+const helm3d = new THREE.Group(); helm3d.position.set(0, .51, 2.69); helm3d.add(model.helm); boat.add(helm3d);
 
 /* spray */
 const SPN = 160, spP = new Float32Array(SPN * 3).fill(-99), spV = [], spL = new Float32Array(SPN); for (let i = 0; i < SPN; i++) spV.push(V3());
@@ -1044,7 +961,7 @@ function drape(s, h, c, draft, sheet, flog, al, sd, out) { // a point on a sail 
   return out.set(x * cos(tw) + z * sin(tw), 0, z * cos(tw) - x * sin(tw));
 }
 const lee = () => -(sign(st.beta) || 1);
-function sailPoint(s, h, out) { drape(s, h, chord(h), .100, st.sheet, st.flog, st.alpha, lee(), out); out.y = h * SH; return out; } // in the boom's frame
+function sailPoint(s, h, out) { drape(s, h, chord(h), .100, st.sheet, st.flog, st.alpha, lee(), out); out.y = h * SH + BOOM_RISE * s * (1 - h); return out; } // in the boom's frame
 function jibPoint(s, h, out) { // in the boat's frame, luff on the forestay
   const c = JFOOT * (1 - h * .985) * (1 - st.furl), a = st.jib + st.jflog * sin(seaTime * 8) * .02; drape(s, h, c, .115, st.jsheet, st.jflog, st.jalpha, sign(st.jib) || lee(), out);
   const sa = sin(a), ca = cos(a), x = out.x * ca + out.z * sa, z = out.z * ca - out.x * sa; return out.set(x, mix(JT.y, JH.y, h) + s * CLEW_UP * (1 - h) - (1 - (2 * s - 1) ** 2) * .16 * (1 - h) ** 6, mix(JT.z, JH.z, h) + z);
@@ -1070,22 +987,22 @@ function dressRig(dt) {
   for (const { m, p } of wool) { const L = .30 / 10, dx = -sin(st.beta), dz = cos(st.beta), dr = smooth(4, 1, st.aw); let x = p.x, y = p.y, z = p.z; for (let n = 0; n <= 10; n++) { ribPts[n].set(x, y, z); const w = (sin(t * 13 - n * .9) * .34 + sin(t * 7.3 - n * .5) * .18) * n / 10; x += L * (dx + dz * w); z += L * (dz - dx * w); y -= L * (.12 + dr * .8); } setRib(m, ribPts, .008); }
   vane.rotation.y = -st.beta + sin(t * 3.1) * .03;
   // lines
-  const bs = sin(boomGrp.rotation.y), bc = cos(boomGrp.rotation.y), on = (d, o) => o.set(bs * d, BOOM_Y - .09, MAST + bc * d);
-  stretch(vang, tB.set(0, cabY(0, MAST) + .08, MAST + .07), on(.95, tA)); stretch(sheetA, tB.copy(BLOCK).setX(-.016), on(3.10, tA)); stretch(sheetB, tB.copy(BLOCK).setX(.016), on(3.22, tA));
-  jibPoint(1, 0, P2); for (const [i, s] of [-1, 1].entries()) { const [a, b] = jSheet[i]; a.visible = b.visible = flying; const car = P3.set(s * .47, cabY(.47, -.55) + .06, -.55);
-    if (sign(st.jib) === s) { stretch(a, P2, car); b.visible = false; } else { const mid = P1.set(s * .10 * 1.2, P2.y - .28, MAST - .16); stretch(a, P2, tA.copy(mid)); stretch(b, tB.copy(mid), car); } }
-  helm3d.rotation.y = st.rud * .55;
+  const bs = sin(boomGrp.rotation.y), bc = cos(boomGrp.rotation.y), on = (d, y, side, o) => o.set(bs * d + bc * side, GOOSE + y, MAST + bc * d - bs * side);
+  for (const [m, k] of [[sheetA, -.011], [sheetB, .011]]) stretch(m, tB.copy(BLOCK).setX(k), on(UPPER.z, UPPER.y, k, tA)); stretch(topping, on(BOOM_END, .28, 0, tA), tB.set(0, 10.73, MAST + .13));
+  jibPoint(1, 0, P2); for (const [i, s] of [-1, 1].entries()) { const [a, b, c] = jSheet[i], slack = flying && sign(st.jib) !== s, lead = LEAD(s); a.visible = flying; b.visible = c.visible = slack;
+    if (!slack) stretch(a, P2, lead); else { stretch(a, P2, tA.set(s * .12, P2.y - .10, MAST - .16)); stretch(b, tB.copy(tA), tA.set(s * .72, 1.34, -.35)); stretch(c, tB.copy(tA), lead); } } // the idle one lies round the mast and over the coachroof
+  helm3d.rotation.y = st.rud * .50;
 }
 
 /* ───────── camera: you, sitting on the windward side of the cockpit ───────── */
-const look = { yaw: 0, pitch: 0, tx: 0, ty: 0 }, seat = { x: -.70, to: 0, dip: 0 }, SEATZ = 2.42;
+const look = { yaw: 0, pitch: 0, tx: 0, ty: 0 }, seat = { x: -.70, to: 0, dip: 0 }, SEATZ = 2.10;
 const eye = V3(); Object.assign(camera.userData, { side: 1, jside: 1 });
 function placeCamera(dt) {
   const w = sign(st.beta) || 1; seat.to ||= w; if (seat.to !== w && abs(st.beta) > .14) seat.to = w;
   const goal = seat.to * (.62 + .22 * smooth(.08, .30, abs(st.heel))); seat.x += clamp(goal - seat.x, -1.3 * dt, 1.3 * dt) * min(1, .25 + abs(goal - seat.x) * 3);
   seat.dip += (smooth(.45, .05, abs(seat.x)) * .16 - seat.dip) * min(1, dt * 6);
   look.yaw += (look.tx - look.yaw) * min(1, dt * 14); look.pitch += (look.ty - look.pitch) * min(1, dt * 14);
-  boat.updateMatrixWorld(); eye.set(seat.x, 1.92 - seat.dip, SEATZ); 
+  boat.updateMatrixWorld(); eye.set(seat.x, 1.96 - seat.dip, SEATZ); 
   camera.userData.side = eye.x * cos(st.boom) - (SEATZ - MAST) * sin(st.boom) > 0 ? 1 : -1; camera.userData.jside = eye.x * cos(st.jib) - (SEATZ - JT.z) * sin(st.jib) > 0 ? 1 : -1;
   camera.position.copy(eye.applyMatrix4(boat.matrixWorld)); const breathe = sin(seaTime * .7) * .003;
   camera.rotation.set(look.pitch - 1.5 * D + st.pitch * .35 + breathe, -st.psi - look.yaw + seat.x * .17, -(st.heel + st.roll) * .30 + st.slam * .012 * sin(seaTime * 34));
@@ -1227,7 +1144,7 @@ document.addEventListener('visibilitychange', () => { if (!ac) return; document.
 
 /* ───────── cast off ───────── */
 boot.ready = true; resize(); useTypical(''); report.note = ''; newSail(true); updateWaves(10, true); setCourse(); sim(.02); pose(.02); renderer.render(scene, camera);
-const redraw = () => { nameTex.redraw(); sailTex.redraw(); jibTex.redraw(); chartTex.redraw(); };
+const redraw = () => { sailTex.redraw(); jibTex.redraw(); chartTex.redraw(); };
 Promise.all([document.fonts?.load(`600 40px "Instrument Sans"`), document.fonts?.load('400 40px Kalam')]).then(redraw).catch(() => {}); setTimeout(redraw, 2500);
 requestAnimationFrame(t => { last = t; frame(t); });
 lookUp().then(() => { if (!playing) { newSail(true); st.x = START.x - org.x; st.z = START.z - org.z; } });
@@ -1237,7 +1154,7 @@ $('go').onclick = () => { startSound(); playing = true; track.length = 0; $('sta
 window.claude?.hot?.snapshot?.(() => ({ wx: { ...wx }, org: { ...org }, playing, st: { x: st.x, z: st.z, psi: st.psi, u: st.u, sheet: st.sheet, dist: st.dist, top: st.top, jsheet: st.jsheet } }));
 const revive = d => { if (!d?.st) return; Object.assign(wx, d.wx); Object.assign(st, d.st); if (d.org) Object.assign(org, d.org); refreshSky(true); cellKey = ''; redraw(); if (d.playing) { playing = true; $('start').classList.add('off'); $('hud').classList.add('on'); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(revive) : revive(window.claude?.hot?.data);
-window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
+window.offing = { st, wx, opt, sim, pose, draw: () => renderer.render(scene, camera), look, race, org, sea, sky, report, refreshSky, readCurrent, readSwell, lookUp, freshen, seaHeight, waveU, boat, camera, scene, boomGrp, helm3d, asked: () => asked, typical, applyWeather, useLive, showReport, moveTo, shore, afloat, sunPos, fillChart, setView, drawMap, buildTown, track, newSail, rollWeather, setCourse, hud: () => drawHud(1, target), info: renderer.info, THREE };
 </script>
 </body>
 </html>

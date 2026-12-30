@@ -33,7 +33,7 @@
     },
     {
       "title": "Offing",
-      "description": "A first-person 3D sailing game on Port Phillip, Melbourne: sit in the cockpit of a Seaway 25, steer with the tiller, trim the main and jib with two ropes, then free sail the bay or race around the buoys in live wind and swell.",
+      "description": "A first-person 3D sailing game on Port Phillip, Melbourne: sit in the cockpit of Elmo's Fire, a Seaway 25, steer with the tiller, trim the main and jib with two ropes, then free sail the bay or race around the buoys in live wind and swell.",
       "path": "apps/offing/",
       "tags": ["game", "sailing", "boat", "yacht", "simulator", "3d", "racing", "live weather", "melbourne", "port phillip"],
       "emoji": "⚓",
