@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elmo's Fire in 3D</title>
+<meta name="description" content="Interactive 3D model of Elmo's Fire, a Seaway 25 sailboat, rebuilt as clean geometry from phone LiDAR scans and cabin photos. Orbit the outside, stand in the cabin and look around, lift the deck off, or slice through the hull. A switch swaps in the original scan for comparison. White boat with a yellow, orange, magenta and purple hull on dark green water. 3D yacht viewer, boat walkthrough.">
+<style>
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--sea:#0f3a37;--deep:#0a2826;--foam:#f4eddd;--sun:#f0ab14;--purple:#6a2458;--mag:#b0184a;--org:#dd6416}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--foam);font:16px/1.5 "Barlow",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--foam);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;height:100dvh;touch-action:none}
+#stage canvas{display:block;touch-action:none;cursor:grab}
+header{position:fixed;left:10px;top:10px;padding:8px 14px 10px;border-radius:14px;background:rgb(10 40 38/.92);pointer-events:none}
+h1{font:700 clamp(32px,8vw,48px)/1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0}
+header p{margin:4px 0 0;font-size:15px;line-height:1.35;max-width:22ch}
+#info{position:fixed;right:14px;top:14px;height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--foam);color:#1b2a28;font-weight:600;cursor:pointer}
+#home{position:fixed;right:14px;top:66px;height:44px;padding:0 16px;border-radius:22px;background:rgb(10 40 38/.92);color:var(--foam);font-weight:600;line-height:44px;text-decoration:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:12px;pointer-events:none}
+#load i{display:block;width:min(260px,70vw);height:8px;border-radius:4px;background:var(--deep);overflow:hidden}
+#load b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sun) 0 40%,var(--org) 40% 60%,var(--mag) 60% 80%,var(--purple) 80%)}
+[hidden]{display:none!important}
+</style>
+<div id="stage"></div>
+<header><h1>Elmo's Fire</h1><p id="sub">Seaway 25, rebuilt from your scans and photos</p></header>
+<button id="info" type="button" aria-expanded="false" aria-controls="sheet">About</button>
+<a id="home" href="../../" aria-label="Back to home">← Home</a>
+<div id="load" role="status"><span id="loadt">Loading the boat</span><i><b id="bar"></b></i></div>
+
+<style>
+#dock{position:fixed;left:0;right:0;bottom:0;padding:10px 12px 14px;background:rgb(10 40 38/.97);display:grid;gap:10px;justify-items:center}
+#dock>*{width:100%;max-width:560px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.modes button{height:48px;border:0;border-radius:10px;background:#17504b;font-weight:600;font-size:15px;cursor:pointer;padding:0 2px}
+.modes button[aria-pressed=true]{background:var(--sun);color:#221703}
+.row{display:flex;gap:8px;align-items:center;min-height:44px}
+.row button{flex:1;height:44px;border:2px solid #2b6b65;border-radius:10px;background:none;font-weight:600;font-size:15px;cursor:pointer;padding:0 6px}
+.row button[aria-pressed=true]{background:var(--foam);border-color:var(--foam);color:#1b2a28}
+.row label{flex:none;font-size:15px}
+.row input{flex:1;height:44px;margin:0;accent-color:var(--sun);touch-action:pan-x}
+@media(min-width:900px){#dock{left:24px;right:auto;bottom:24px;width:440px;border-radius:18px;padding:14px}}
+@media(max-height:480px) and (min-width:600px){#dock{left:auto;right:10px;bottom:10px;width:360px;border-radius:14px;padding:10px;gap:6px}}
+</style>
+<div id="dock">
+ <div class="row" id="ctx"></div>
+ <div class="modes" role="group" aria-label="View">
+  <button type="button" data-m="outside" aria-pressed="true">Outside</button><button type="button" data-m="cabin" aria-pressed="false">Cabin</button><button type="button" data-m="lift" aria-pressed="false">Deck off</button><button type="button" data-m="cut" aria-pressed="false">Cutaway</button>
+ </div>
+ <div class="row"><button type="button" id="rig" aria-pressed="true">Rig and keel</button><button type="button" id="scan" aria-pressed="false">Original scan</button></div>
+</div>
+
+<style>
+#sheet{position:fixed;inset:0 0 0 auto;width:min(440px,100%);background:var(--foam);color:#1b2a28;padding:20px 20px 32px;overflow:auto;-webkit-user-select:text;user-select:text}
+#sheet h2{font:700 32px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 88px 12px 0}
+#sheet h3{font-size:17px;margin:22px 0 4px}
+#sheet p{margin:0 0 8px}
+#sheet dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;margin:0}
+#sheet dt,#sheet dd{margin:0;padding:7px 0;border-top:1px solid #cfc4ab}
+#sheet dd{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#close{position:sticky;top:0;float:right;height:44px;padding:0 16px;border:0;border-radius:22px;background:#1b2a28;color:var(--foam);font-weight:600;cursor:pointer}
+</style>
+<aside id="sheet" hidden aria-label="About this model">
+ <button id="close" type="button">Close</button>
+ <h2>What is measured and what is filled in</h2>
+ <p>The two scans set the positions and sizes of everything above the waterline. They were lined up on the forehatch, windows and cabin bulkhead, then the boat was redrawn on their cross-sections. Those surfaces sit a median of about 1 cm from the scans.</p>
+ <h3>From the scans</h3>
+ <p>Deck, coachroof, cockpit, hatches, windows, deck gear, starboard hull stripes, lettering, and the whole cabin from forepeak to quarter berth.</p>
+ <h3>From your cabin photos</h3>
+ <p>The mast post, keel case and bilge, windows, foredeck shelf, steps, lockers, straps, lamps and vents. The bulkhead veneer, pine and walnut boards, washboards and cushion fabric are lifted from the photos, with stains and glare evened out.</p>
+ <h3>From the dry-stand photos</h3>
+ <p>Keel, rudder, sail drive, underwater profile, forefoot, raked transom, stripes, stanchions, lifelines, pulpit and pushpits. The camera position was worked out for each photo, then the outlines were traced onto the model. The three-blade folding propeller is traced from the photo taken behind it, shown open.</p>
+ <h3>From the cockpit and bow photos</h3>
+ <p>Tiller, mainsheet tackle, traveller, black boom, topping lift, pushpits, the slit rail on the forestay, and the jib and spinnaker halyards clipped to the pulpit. The tiller is shown raised, as photographed; its fitting on the rudder head is hidden in the photos, so that part is generic.</p>
+ <h3>Filled in</h3>
+ <p>The port side mirrors starboard. The underwater profile is traced, but how full the hull is across the beam is estimated; near the propeller it agrees with the photo from astern. The thickness of the keel and rudder is estimated too. The propeller's size (about 39 cm) assumes a 10 cm hub, and its blade twist, the water inlets and the leg fittings are typical rather than measured. Mast height, boom and rigging follow the Seaway 25's published sail plan with generic fittings.</p>
+ <h3>Engine and fuel tank</h3>
+ <p>The engine is a Volvo Penta MD2010-C, two cylinders, drawn from its published overall size and parts list. None of the scans or photos show the engine space, so its exact position, the mounts, hoses and wiring are typical, not measured. The diesel tank is placed where you marked it. Its size (about 49 litres), stainless finish, filler and pipe runs are assumed.</p>
+ <h3>Sink</h3>
+ <p>The rounded opening in the counter beside the steps is in the photo taken from the hatch, so its near edges, corners and rim width follow that. The bowl was full of gear, so its depth, the stainless finish, the hand-pump tap and the drain are assumed.</p>
+ <h3>Left out</h3>
+ <p>The exhaust run after the silencer, batteries and engine control cables, because nothing shows where they go. Dock, water, ropes, fenders and loose gear in the cabin. The toilet and extinguisher are in, as simple shapes. The triangular berth cushion is shown level with the others; in the scan it was propped up by gear underneath.</p>
+ <h3>Sizes in the model</h3>
+ <dl>
+  <dt>Hull length, scanned</dt><dd>7.45 m</dd>
+  <dt>Hull length, published</dt><dd>7.87 m</dd>
+  <dt>Beam, scanned</dt><dd>2.50 m</dd>
+  <dt>Beam, published</dt><dd>2.49 m</dd>
+  <dt>Keel tip below hull bottom</dt><dd>1.24 m</dd>
+  <dt>Tiller length</dt><dd>1.28 m</dd>
+  <dt>Rudder depth</dt><dd>1.1 m</dd>
+  <dt>Headroom, sole boards to headliner</dt><dd>1.49 m</dd>
+  <dt>Port settee with quarter berth</dt><dd>2.10 m</dd>
+  <dt>Starboard settee</dt><dd>1.38 m</dd>
+ </dl>
+ <p style="margin-top:12px">Good for planning and layout. Measure on the boat before cutting anything to fit.</p>
+</aside>
+
+<script type="importmap">{"imports":{"three":"./vendor/three-0.170.0/three.module.min.js","three/addons/":"./vendor/three-0.170.0/addons/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=i=>document.getElementById(i),stage=$('stage'),ctx=$('ctx');
+const R=new T.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=T.ACESFilmicToneMapping;R.localClippingEnabled=true;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;stage.append(R.domElement);
+const S=new T.Scene();S.background=new T.Color('#0f3a37');
+S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
+const sun=new T.DirectionalLight('#fff1dc',2.5);sun.position.set(6,10,9);sun.target.position.set(0,0,3.7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-5,right:5,top:6,bottom:-6,near:.1,far:40});sun.shadow.bias=-.0006;sun.shadow.normalBias=.035;
+const sky=new T.HemisphereLight('#ffffff','#7d8f86',.55);S.add(sun,sun.target,sky);
+// water: a soft disc
+{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),q=g.createRadialGradient(128,128,20,128,128,128);q.addColorStop(0,'rgba(70,150,140,.55)');q.addColorStop(.6,'rgba(50,120,112,.34)');q.addColorStop(1,'rgba(15,58,55,0)');g.fillStyle=q;g.fillRect(0,0,256,256);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;
+ var water=new T.Mesh(new T.CircleGeometry(8.5,64),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false}));water.rotation.x=-Math.PI/2;water.position.set(0,0,3.75);S.add(water)}
+const cam=new T.PerspectiveCamera(40,1,.03,120),orb=new OrbitControls(cam,R.domElement);
+orb.enableDamping=true;orb.dampingFactor=.09;orb.minDistance=.6;orb.maxDistance=40;orb.addEventListener('change',()=>draw());
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let boat,part={},mode='outside',rig=true,scan=false,cut=0,lift=2.4,walk=0,yaw=0,pitch=-.12,scans=null,queued=false,anim=null,dirty=true;
+const plane=new T.Plane(new T.Vector3(-1,0,0),0),mats=new Set();
+function draw(){if(!queued){queued=true;requestAnimationFrame(tick)}}
+function tick(now){queued=false;
+ if(anim){const k=Math.min(1,(now-anim.t)/anim.d),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;anim.f(e);if(k>=1)anim=null;else draw()}
+ if(mode!='cabin'){if(orb.update())draw()}
+ else{const z=4.6-walk*2.45,x=z<3.9&&z>2.9?.24:.24-Math.min(.16,.2*Math.min(Math.abs(z-3.9),Math.abs(z-2.9))),y=z>3?.90:.90-.13*(3-z);
+  cam.position.set(x,y,z);cam.lookAt(x-Math.sin(yaw)*Math.cos(pitch),y+Math.sin(pitch),z-Math.cos(yaw)*Math.cos(pitch))}
+ if(dirty){R.shadowMap.needsUpdate=true;dirty=false}
+ R.render(S,cam)}
+const go=(f,d=900)=>{if(calm){f(1);draw();return}anim={f,t:performance.now(),d};draw()};
+// fit a box of the given width and height in the free part of the screen
+function fit(dir,at,w,h){const W=innerWidth,H=innerHeight,wide=W>=900||(H<=480&&W>=600),bot=wide?0:$('dock').offsetHeight,top=wide?0:104,free=(H-bot-top)/H;
+ const v=Math.tan(cam.fov*Math.PI/360),d=Math.max(h/2/(v*free),w/2/(v*cam.aspect*(wide?.72:.94)));
+ const u=new T.Vector3(...dir).normalize(),a=new T.Vector3(...at);cam.setViewOffset(W,H,wide?-W*.09*(H>480?1:-1.6):0,(bot-top)/2,W,H);return{p:a.clone().addScaledVector(u,d),a}}
+const VIEWS={quarter:[[.95,.42,1],7.3],side:[[1,.03,0],7.9],top:[[.0001,1,.001],7.9],stern:[[.12,.42,1],3.4],bow:[[-.72,.3,-1],6.6]};
+let view='quarter',close=false,zoom=1;
+function aim(instant){let r;
+ if(mode=='outside'){const[d,w0]=VIEWS[view],tall=rig&&!scan&&view!='top'&&cam.aspect<1;r=fit(d,[0,tall?(view=='stern'?4.3:4.5):.45,3.75],w0,tall?12.8:view=='top'?3:view=='stern'?(cam.aspect<1?2.6:4.6):2.6);
+  if(view=='top'&&cam.aspect<1)r=fit([.0001,1,.0012],[0,.5,3.75],3,7.9)}
+ else if(mode=='lift')r=fit(cam.aspect<1?[.35,1.25,.75]:[.9,1,.45],[0,.55,3.5],cam.aspect<1?5.2:7.2,cam.aspect<1?6.2:5);
+ else if(close)r=fit([1,.36,-.16],[0,.02,5.72],2.0,1.25);
+ else r=fit([1,.22,.12],[0,.35,3.75],7.8,2.8);
+ orb.enabled=true;if(instant){cam.position.copy(r.p);orb.target.copy(r.a);orb.update();draw();return}
+ const p0=cam.position.clone(),a0=orb.target.clone();go(e=>{cam.position.lerpVectors(p0,r.p,e);orb.target.lerpVectors(a0,r.a,e)})}
+function look(){if(!boat)return;const cab=mode=='cabin';
+ boat.visible=!scan;water.visible=mode=='outside';
+ part.rig.visible=rig&&mode=='outside';part.keel.visible=rig&&!cab;part.engine.visible=!cab;
+ part.deck.position.y=mode=='lift'?lift:0;part.deck.visible=!(mode=='lift'&&lift>2.35);
+ const cp=mode=='cut'?[plane]:null;plane.constant=cut;
+ for(const m of mats){const w=m.userData.whole;m.clippingPlanes=w?null:cp;const side=mode=='cut'&&!w?T.DoubleSide:m.userData.side;if(m.side!=side){m.side=side;m.needsUpdate=true}}
+ if(scans){scans.ext.visible=scan&&(mode=='outside'||mode=='cut');scans.int.visible=scan&&mode!='outside';
+  for(const k of['ext','int'])scans[k].traverse(o=>{if(o.isMesh){o.material.clippingPlanes=cp;const s=k=='int'&&mode!='cut'?T.FrontSide:T.DoubleSide;if(o.material.side!=s){o.material.side=s;o.material.needsUpdate=true}}})}
+ sun.intensity=cab?.25:2.5;sun.castShadow=!cab;sky.intensity=cab?.75:.55;S.environmentIntensity=cab?.8:.5;R.toneMappingExposure=cab?1.05:1;
+ dirty=true;draw()}
+const btn=(t,f,on)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(on!=null)b.setAttribute('aria-pressed',on);b.onclick=f;return b};
+function slider(id,label,min,max,val,f){const l=document.createElement('label'),i=document.createElement('input');l.htmlFor=i.id=id;l.textContent=label;Object.assign(i,{type:'range',min,max,step:.005,value:val});i.oninput=()=>f(+i.value);return[l,i]}
+function context(){ctx.replaceChildren();
+ if(mode=='outside')for(const[k,t]of[['quarter','Quarter'],['side','Side'],['bow','Bow'],['stern','Stern'],['top','Top']])ctx.append(btn(t,()=>{view=k;context();aim()},view==k));
+ if(mode=='cabin'){ctx.append(...slider('s-walk','Walk forward',0,1,walk,v=>{walk=v;draw()}));const b=btn('Turn round',()=>{const aft=Math.abs(Math.sin(yaw/2))<=.7,w=walk,w1=aft?Math.max(walk,.66):Math.min(walk,.1),a=yaw,p=pitch,z=Math.abs(Math.sin(yaw/2))>.7?Math.round(yaw/6.2832)*6.2832:Math.PI*(yaw<0?-1:1);go(e=>{yaw=a+(z-a)*e;pitch=p+(-.12-p)*e;walk=w+(w1-w)*e;$('s-walk').value=walk},700)});b.style.flex='0 0 112px';ctx.append(b)}
+ if(mode=='lift')ctx.append(...slider('s-lift','Lift the deck',0,2.4,lift,v=>{lift=v;look()}));
+ if(mode=='cut'){ctx.append(...slider('s-cut','Slice',-1.3,1.05,-cut,v=>{cut=-v;look()}));const b=btn(close?'Whole boat':'Engine',()=>{close=!close;if(close&&Math.abs(cut-.02)>.2)cut=.02;context();look();aim()});b.style.flex='0 0 112px';ctx.append(b)}}
+function setMode(m){const was=mode;mode=m;document.body.classList.toggle('cab',m=='cabin');document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));$('rig').disabled=m=='cabin';$('rig').style.opacity=m=='cabin'?.45:1;context();
+ if(m=='cabin'){anim=null;orb.enabled=false;walk=0;yaw=0;pitch=-.12;ctx.querySelector('input').value=0;lens()}else{if(m=='cut'){cut=.02;close=false}context();if(was=='cabin'){cam.up.set(0,1,0)}lens();aim(was=='cabin')}
+ look()}
+
+function lens(){const W=innerWidth,H=innerHeight;cam.aspect=W/H;if(mode=='cabin'){const wide=W>=900;cam.fov=Math.min(100,Math.max(68,2*Math.atan(Math.tan(37*Math.PI/180)/cam.aspect)*180/Math.PI))/zoom;const bot=wide?0:$('dock').offsetHeight;cam.setViewOffset(W,H,0,bot*.5,W,H)}else cam.fov=36;cam.updateProjectionMatrix()}
+function size(){R.setSize(innerWidth,innerHeight);lens();if(mode!='cabin')aim(true);draw()}
+// look around inside the cabin
+const pts=new Map();let pinch=0;const el=R.domElement;
+el.addEventListener('pointerdown',e=>{if(mode!='cabin')return;pts.set(e.pointerId,[e.clientX,e.clientY]);el.setPointerCapture(e.pointerId);pinch=0});
+el.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(mode!='cabin'||!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pts.size==1){const k=cam.fov*Math.PI/180/innerHeight*1.15;yaw+=dx*k;pitch=Math.max(-1.35,Math.min(1.35,pitch+dy*k))}
+ else{const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch){zoom=Math.max(1,Math.min(2.6,zoom*d/pinch));lens()}pinch=d}draw()});
+for(const t of['pointerup','pointercancel'])el.addEventListener(t,e=>{pts.delete(e.pointerId);pinch=0});
+el.addEventListener('wheel',e=>{if(mode!='cabin')return;e.preventDefault();walk=Math.max(0,Math.min(1,walk-e.deltaY*.0008));$('s-walk').value=walk;draw()},{passive:false});
+addEventListener('keydown',e=>{if(e.key=='Escape')sheet(false);if(mode!='cabin'||e.target.tagName=='INPUT')return;const k={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k){yaw+=k[0];pitch=Math.max(-1.35,Math.min(1.35,pitch+k[1]));draw();e.preventDefault()}});
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>boat&&setMode(b.dataset.m));
+$('rig').onclick=()=>{rig=!rig;$('rig').setAttribute('aria-pressed',rig);look();if(mode=='outside')aim()};
+const sheet=o=>{$('sheet').hidden=!o;$('info').setAttribute('aria-expanded',o);(o?$('close'):$('info')).focus()};
+$('info').onclick=()=>sheet(true);$('close').onclick=()=>sheet(false);
+// bump when any .glb changes, so a cached older model is never reused
+const BUILD='2026-12-30',loader=new GLTFLoader();
+async function get(url,total,tick){const r=await fetch(url+'?v='+BUILD);if(!r.ok)throw Error(r.status);const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;tick?.(Math.min(1,n/total))}return(await loader.parseAsync(await new Blob(c).arrayBuffer(),'')).scene}
+let scanBusy=false;
+$('scan').onclick=async()=>{if(scanBusy)return;if(!scans){scanBusy=true;$('scan').textContent='Loading scan';try{const[a,b]=await Promise.all(['scan_ext.glb','scan_int.glb'].map(u=>get(u,1)));for(const g of[a,b]){g.traverse(o=>{if(o.isMesh)o.material=new T.MeshBasicMaterial({map:o.material.map,toneMapped:false})});S.add(g)}scans={ext:a,int:b}}catch{$('scan').textContent='Scan did not load';scanBusy=false;return}$('scan').textContent='Original scan';scanBusy=false}
+ scan=!scan;$('scan').setAttribute('aria-pressed',scan);$('sub').textContent=scan?'The raw scan, dock and water trimmed off':'Seaway 25, rebuilt from your scans and photos';look()};
+addEventListener('resize',size);
+try{boat=await get('boat.glb',10551112,k=>$('bar').style.width=k*100+'%');
+ boat.traverse(o=>{if(['hull','deck','interior','engine','rig','keel'].includes(o.name))part[o.name]=o;if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.material.name=='Window light')o.castShadow=false;o.material.userData.side=o.material.side;if(o.material.map)o.material.map.anisotropy=8;mats.add(o.material)}});
+ // engine, keel and drive stay whole when the hull is sliced
+ const own=new Map();for(const k of['engine','keel'])part[k].traverse(o=>{if(o.isMesh){let c=own.get(o.material);if(!c){c=o.material.clone();c.userData.whole=true;c.userData.side=o.material.userData.side;own.set(o.material,c);mats.add(c)}o.material=c}});
+ S.add(boat);$('load').hidden=true;context();size();look();window.booted=true}
+catch(e){$('loadt').textContent='The model did not load. Reload the page to try again.';console.error(e)}
+</script>
+</body>
+</html>
