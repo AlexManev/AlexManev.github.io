@@ -56,6 +56,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offs
 #menu{flex-direction:column;justify-content:space-between;gap:10px;background:linear-gradient(#171a26d0,#171a2600 30%,#171a2600 38%,#171a26f2 62%);overflow:auto;touch-action:pan-y}
 #menu h1{font-size:clamp(42px,13vw,64px);text-shadow:0 3px 0 #0007}#menu p{margin:4px 0 0;text-shadow:var(--sh);max-width:32ch}
 #row{display:flex;justify-content:space-between;gap:12px;align-items:start}
+#off{display:block;margin-top:8px;text-align:center;font-size:13px;opacity:.75;text-shadow:var(--sh)}#off[hidden]{display:none}
 .home{display:inline-flex;align-items:center;min-height:44px;margin-top:-8px;color:inherit;font-size:14px;font-weight:700;text-decoration:none;text-shadow:var(--sh)}.home:hover{text-decoration:underline}
 #wxB{display:block;margin-top:10px;min-height:44px;padding:0 14px;border-radius:6px;background:#30374be6;font-size:14px;font-weight:700}#wxB:disabled{background:none;padding:0;min-height:0;text-shadow:var(--sh);opacity:1}#wxB[hidden]{display:none}#wxS{display:block;margin-top:4px;font-size:12px;text-shadow:var(--sh)}#wxS[hidden]{display:none}
 #snd{width:46px;height:46px;border-radius:50%;background:#171a26b0;display:grid;place-items:center;flex:none}
@@ -93,7 +94,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offs
 </div>
 <div id="menu" class="sheet">
   <div id="row"><div><a class="home" href="../../">← Back to home</a><h1>Twin City</h1><p>Pick a path, hunt the wilds, reach level 120.</p><button id="wxB" hidden></button><small id="wxS" hidden>Sends your rough area to Open-Meteo</small></div><button id="snd" aria-label="Sound"></button></div>
-  <div id="mp"><div id="pick"></div><p id="about"></p><button class="big" id="go">Begin</button><div id="files"><button id="outB">Export save</button><button id="inB">Import save</button><input type="file" id="inF" accept=".json,application/json" hidden></div></div>
+  <div id="mp"><div id="pick"></div><p id="about"></p><button class="big" id="go">Begin</button><div id="files"><button id="outB">Export save</button><button id="inB">Import save</button><input type="file" id="inF" accept=".json,application/json" hidden></div><small id="off" hidden>Ready to play offline</small></div>
 </div>
 <div id="box" class="sheet" hidden><div class="card" id="card" role="dialog"></div></div>
 <script>
@@ -1326,6 +1327,8 @@ function tick(raw){if(!paused){let dt=raw;if(stop>0){stop-=raw;dt=0}if(dt){const
  draw();if(mode==='menu')portraits();if((hudT-=raw)<0){hudT=.06;hud()}music()}
 document.fonts&&document.fonts.load('22px "Potta One"').catch(()=>{});
 attract();wxStart();requestAnimationFrame(frame);
+// sw.js keeps a copy of the game on the device, so it also opens with no connection
+if('serviceWorker'in navigator&&location.hash!=='#dev'){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{$('off').hidden=false}).catch(()=>{})}
 if(location.hash==='#dev')window.G={terra:()=>terra,wetAt,layout,SHAPES,kindOf,KIND,OWN,SAYS,react,cues:()=>cues,mateHurt,shift,ISLES,onIsle,floorC,WX,wxTo,sunAt,hour:h=>dayFake=h,sky:o=>{Object.assign(wxTo,{rain:0,snow:0,fog:0,cloud:0,storm:0},o);Object.assign(WX,wxTo)},bolt:v=>bolt=v,ARMS,drawBow,drawGlaive,lvOf,topOf,drawArm,FROCKS,ARMOURS,PLATES,SETS,kit,DROP,usable,mates:()=>mates,roster,route,freeAt,mateStep,feed,say,walk,rects:()=>rects,LAND,GATES,ballCoat,ballGear,ballOdds,meteorCoat,meteorForge,coatOdds,forgeOdds,die,COATS,mkEnt,fighter,gotCoat,hurt,tick,step,start,travel,open,close,gain,skill,ultimate,potion,input,save,ZONES,CLS,need,derive,slash,leap,meteorCost,stoneCost,stoneWorth,payStones,convert,GEAR,potCost,target,fall:()=>{P.hp=1;hurt(ents.find(e=>e.mob),P,999)},cls:k=>{save.cls=k},P:()=>P,C:()=>C,ents:()=>ents,drops:()=>drops,zi:()=>zi,props:()=>props,cam,portals:()=>portals,npcs:()=>npcs,pause:v=>paused=v,paused:()=>paused,scr:e=>[isoX(e.x,e.y)*Z+cam.tx,isoY(e.x,e.y,e.z)*Z+cam.ty]};
 }
 </script></body></html>
