@@ -425,16 +425,16 @@ const walk=(x,y)=>zone.hunt?onIsle(x,y):!zone.town?!wetAt(x,y):(LAND.some(r=>x>r
 const GATES=[[1,45.8,29.2],[2,27.6,45],[3,15,46],[4,21.8,46.2],[5,4.6,31.4],[6,6.2,10.9],[7,45.8,9.8],[8,35.4,11.4],[9,45.2,25]];
 const cloth=[['#6b3a2a','#e9b44c','#42231a'],['#3f8f6a','#f4eddd','#285f46'],['#a8457a','#ffe0b0','#6e2a4e'],['#3f5f9a','#e6e2d2','#294070'],['#8f8a7c','#5a3a2a','#625e54'],['#b5372a','#f0c05a','#7c2219']];
 // name, what they do, x, y, clothing, facing, what they say. A 0 is an empty place: it keeps everyone after it looking the same
-const FOLK=[['Conductress','go',24.4,35.6,2,.4],['Blacksmith','smith',31.4,20.9,0,1.4],['Pharmacist','herb',35.6,21.4,1,1.6],['Armorer','tailor',22,21.8,3,1],['Artisan Wind','smith',24.6,20.9,4,1.4],['Druggist','herb',21.4,33.4,1,.2],
- ['Warehouseman','bank',19.4,22.2,4,.9],['Storekeeper','',26.2,19.4,0,1.2,'Silver runs dry fast. Bounties pay better than pheasants do.'],['Shopboy','',27.6,20.8,1,1.4,'Bosses return about three minutes after they fall. I counted.'],
+const FOLK=[['Conductress','go',19.9,43,2,.1],['Blacksmith','smith',31.4,20.9,0,1.4],['Pharmacist','herb',35.6,21.4,1,1.6],['Armorer','tailor',22,21.8,3,1],['Artisan Wind','smith',24.6,20.9,4,1.4],['Druggist','herb',21.4,33.4,1,.2],
+ ['Warehouseman','bank',19.4,22.2,4,.9],0,0,
  ['Pedlar','',23.4,24.6,5,.8,'A gold stone is a +2. Rarer than the blue ones, and worth two of them.'],['Barber','',21.4,30.8,2,.2,'Nice topknot. I would not change a thing.'],0,
- 0,['Warden Zhang','',18.8,35.8,4,.2,'Behave yourself inside the walls.'],['Whs Guardian','',21.3,36.2,5,.6,'I guard the warehouse. It is a quiet job.'],
  0,0,0,
- ['Richard','',30.4,29.4,3,2.4,'Use meteors early. The higher the level, the more often they crumble.'],['Captain Li','',43.4,27,5,2.8,'The wilds get stronger the further you walk from the gate.'],['TC Captain','',24.4,43.6,5,4,'Mind the red marks on the ground. That is where the next blow lands.'],
- 0,0,['Boxer','',9.8,20.4,5,1.2,'Use a skill often and its rank climbs. No shortcuts.'],['Guild Controller','',12.2,20.6,4,1.2,'Come back when you have an army.'],
+ 0,0,0,
+ ['Richard','',30.4,29.4,3,2.4,'Use meteors early. The higher the level, the more often they crumble.'],0,['TC Captain','',24.4,43.6,5,4,'Mind the red marks on the ground. That is where the next blow lands.'],
+ 0,0,['Boxer','',9.8,20.4,5,1.2,'Use a skill often and its rank climbs. No shortcuts.'],0,
  ['General Qing','',9.4,10.2,5,1.4,'Jade Marsh is no place for thin armour.'],0,['Simon','',20.4,7,3,1.2,'Four meteors gone, and my blade still will not budge.'],['General Judd','',22,9.8,5,1.3,'Whirl is fine. Knowing when to leap is better.'],
  ['General Long','',29.8,9.9,5,1.6,'Only a level 120 hero may wear the Phoenix Jerkin.'],['John','',34.6,6.4,4,1.8,'Stones never fail you. Two of a kind, every time.'],['David','',38.6,7.7,0,2.8,'The best view in the city is from this bridge.'],['Arena Guard','',42.6,9.7,3,1.6,'The arena is closed. Try Ghost Terrace if you want a duel.']];
-const talker=i=>'say'+i;
+const talker=i=>'say'+i,FARE=500;
 
 const quad=(g,p,f,w=2)=>{g.beginPath();p.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();if(w){g.lineWidth=w;g.strokeStyle='#1a1113';g.stroke()}g.fillStyle=f;g.fill()};
 // a sprite in the same projection as the floor, a by b tiles and h high, anchored on the middle of its footprint
@@ -1192,7 +1192,7 @@ function draw(){const mx=calm?0:shake,ox=R(-1,1)*mx,oy=R(-1,1)*mx;c.setTransform
  // over the lens
  c.setTransform(D,0,0,D,0,0);const v=c.createRadialGradient(W/2,H/2,min(W,H)*.45,W/2,H/2,max(W,H)*.72);v.addColorStop(0,'#0000');v.addColorStop(1,P&&alive(P)&&P.hp<P.max*.3?'#7a1008c0':'#0c0e18a0');c.fillStyle=v;c.fillRect(0,0,W,H);
  if(P&&alive(P)){const point=(o,col,s)=>{const x=isoX(o.x,o.y)*Z+cam.tx,y=(isoY(o.x,o.y)-20)*Z+cam.ty;if(x>20&&x<W-20&&y>90&&y<H-30)return;const a=atan2(y-H/2,x-W/2),k=min((W/2-26)/max(.001,abs(cos(a))),(H/2-(sin(a)<0?130:44))/max(.001,abs(sin(a))));c.save();c.translate(W/2+cos(a)*k,H/2+sin(a)*k);c.save();c.rotate(a);c.fillStyle=col;c.strokeStyle='#12131c';c.lineWidth=3;c.beginPath();c.moveTo(11,0);c.lineTo(-7,-8);c.lineTo(-3,0);c.lineTo(-7,8);c.closePath();c.stroke();c.fill();c.restore();c.restore()};
-  if(zone.town)point(npcs[0],'#7fd6ff');else{const t=target();let b=null,m=999;for(const e of ents)if(e.mob&&(!t||e.m===t.m)&&alive(e)){const d=hypot(e.x-P.x,e.y-P.y);if(d<m){m=d;b=e}}if(b)point(b,'#ffd23e');point(portals[0],'#7fd6ff')}
+  if(zone.town)point(C.sil<FARE?portals.reduce((a,p)=>!ZONES[p.to].hunt&&C.lv>=ZONES[p.to].req&&p.to>a.to?p:a,portals[0]):npcs[0],'#7fd6ff');else{const t=target();let b=null,m=999;for(const e of ents)if(e.mob&&(!t||e.m===t.m)&&alive(e)){const d=hypot(e.x-P.x,e.y-P.y);if(d<m){m=d;b=e}}if(b)point(b,'#ffd23e');point(portals[0],'#7fd6ff')}
   if(P.fury>0){c.fillStyle='#12131cb0';c.fillRect(W/2-61,H*.2-1,122,8);c.fillStyle='#ffb52e';c.fillRect(W/2-60,H*.2,min(120,120*P.fury/(has(50)?10:7)),6)}}
  if(stick){c.globalAlpha=.5;c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(stick.x0,stick.y0,46,0,TAU);c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(stick.kx,stick.ky,20,0,TAU);c.fill();c.globalAlpha=1}}
 
@@ -1219,7 +1219,7 @@ addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;if(P&&!stick)keyMove()}
 const still=()=>{for(const k in keys)keys[k]=0;input.mv=input.q=input.aim=null;stick=null;ptr.clear()};addEventListener('blur',still);
 
 /* ---------- hints ---------- */
-let hintStep=9;const HINTS=['Drag anywhere to run','Drag Attack to aim, then let go','Tap the floor to leap. Nothing hits you in the air.','Aim your skill the same way','Follow the blue arrow to the Conductress and start hunting'];
+let hintStep=9;const HINTS=['Drag anywhere to run','Drag Attack to aim, then let go','Tap the floor to leap. Nothing hits you in the air.','Aim your skill the same way','Follow the blue arrow to start hunting'];
 function hint(){const h=$('hint');h.hidden=hintStep>4;if(hintStep<=4)h.textContent=HINTS[hintStep];if(hintStep===4){save.seen=1;setTimeout(()=>{if(hintStep===4){hintStep=9;hint()}},7000)}}
 function hintDone(i){if(i!==hintStep)return;hintStep++;hint()}
 
@@ -1271,7 +1271,7 @@ let shown='';function open(id){if(!P)return;if(shown!==id)said='';shown=id;pause
   const q=C.coats[C.coat],n=q+1;if(C.coat>=0&&q<4)add(sky(line2(`Dragon ball: ${coatNm(C.coat,n)}`,`${pct(ballOdds(L[C.coat].lv,n))} chance to improve your ${coatNm(C.coat,q)}. Defence ${L[C.coat].def[q]} to ${L[C.coat].def[n]}. You have ${C.ball}.`,'Use',()=>{const i=C.coat,ok=ballCoat();tell(ok,`It worked. Your ${w} is now ${an(coatNm(i,n))}.`,`The dragon ball faded. Your ${coatNm(i,q)} is unharmed.`);again()},!C.ball),dragonball));if(C.coat>=0&&C.coat<L.length-1){const i=C.coat,t=L[i+1],low=C.lv<t.lv,dup=C.coats[i+1]>=q;add(sky(line2(`Meteor: ${coatNm(i+1,q)}`,low?`Raises your ${coatNm(i,q)}. Needs level ${t.lv}.`:dup?`You already own that ${w} in this quality or better.`:`${pct(coatOdds(i+1))} chance to raise your ${coatNm(i,q)}, same quality. You have ${C.met}.`,'Use',()=>{const ok=meteorCoat();tell(ok,`It worked. Your ${w} is now ${an(coatNm(C.coat,C.coats[C.coat]))}.`,`The meteor crumbled. Your ${coatNm(i,q)} is unharmed.`);again()},low||dup||!C.met)))}
   add(buyMeteor(again));coatRows(add,again,1);add(btn('Done',close))}}
  if(id==='coats'){add(el('h2','Wardrobe'));if(Object.keys(C.coats).length)coatRows(add,again,0);else add(el('p',`No ${kit().many} yet. The Armorer in Twin City sells the first ${kit().one} at level 15.`));add(btn('Back',()=>open('char')))}
- if(id==='go'){add(el('h2','Conductress'),el('p','Where to? The ride is free.'));ZONES.forEach((z,i)=>{if(i)add(line2(z.nm,C.lv<z.req?`Opens at level ${z.req}`:z.hunt?'Hunting only: birds at your level, no experience, more meteors, dragon balls and stones':`Levels ${z.lo} to ${z.hi}`,'Go',()=>{close();travel(i)},C.lv<z.req))});add(btn('Stay in the city',close,'quiet'))}
+ if(id==='go'){add(el('h2','Conductress'),el('p',`Where to? A ride costs ${FARE} silver, and you have ${C.sil}. Walking to a portal is free.`));ZONES.forEach((z,i)=>{if(i)add(line2(z.nm,C.lv<z.req?`Opens at level ${z.req}`:z.hunt?'Hunting only: birds at your level, no experience, more meteors, dragon balls and stones':`Levels ${z.lo} to ${z.hi}`,'Go',()=>{if(C.sil<FARE||C.lv<z.req)return;C.sil-=FARE;close();travel(i)},C.lv<z.req||C.sil<FARE))});add(btn('Stay in the city',close,'quiet'))}
  if(id.startsWith('say')){const n=npcs.find(o=>o.id0===id);add(el('h2',n.nm),el('p',n.line),btn('Farewell',close))}
  if(id==='dead')add(el('h2','You have fallen'),el('p','You keep your level, silver and gear. Rest in the city, then try nearer the gate or bring more potions.'),btn('Wake in Twin City',()=>{P.st='idle';P.hp=P.max;P.inv=1;close();travel(0)}));
  k.scrollTop=y}
